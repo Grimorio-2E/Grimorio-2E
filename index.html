@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Grimório 2E" />
-  <title>Grimório do Mestre v14 — AD&amp;D 2ª Edição (Solo &amp; Online PbP)</title>
+  <title>Grimório do Mestre v15 — AD&amp;D 2ª Edição (Solo &amp; Online PbP)</title>
 
   <!-- Google Fonts: Cinzel (Títulos Clássicos 90s), EB Garamond (Leitura Narrativa), IBM Plex Mono (Dados/Tabelas) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2116,7 +2116,8 @@
       showEnemyHp: false,
       chronicleSeenCount: 0,
       partyLoot: { coins: { pl: 0, po: 0, pe: 0, pp: 0, pc: 0 }, items: [] },
-      partyExplore: { marchingOrder: [], lights: [], day: 1, hour: 8, turns: 0 }
+      partyExplore: { marchingOrder: [], lights: [], day: 1, hour: 8, turns: 0 },
+      needsCharChoice: false
     };
 
     function isOnlineMode() {
@@ -2364,7 +2365,7 @@
     }
 
     function touchMyLastSeen() {
-      if (!isOnlineMode() || isHumanDmOnly()) return;
+      if (!isOnlineMode() || isHumanDmOnly() || !isMySheetRegisteredInRoom()) return;
       getRoomRef(`presence/${mpState.playerId}`).set(Date.now()).catch(() => {});
     }
 
@@ -2393,17 +2394,36 @@
         }
       }
 
-      const entries = Object.entries(mpState.players || {});
       if (!pillsBox) return;
+      const allEntries = Object.entries(mpState.players || {}).filter(([, p]) => p && p.character);
+      const partyEntries = getPartyPlayerEntries();
+      const reserveCount = Math.max(0, allEntries.length - partyEntries.length);
+
       const dmBadge = isHumanDmMode()
         ? `<span class="shrink-0 whitespace-nowrap text-[10px] border rounded px-1.5 py-0.5 bg-crimson-700 text-parchment-50 border-crimson-900 font-bold" title="Esta mesa é narrada por Mestre Humano">🎭 Mestre${isCurrentUserHost() ? ' (você)' : ''}</span>`
         : '';
-      if (!entries.length) {
-        pillsBox.innerHTML = dmBadge + '<span class="text-[10px] text-sepia-700 italic">Aguardando aventureiros entrarem na sala...</span>';
+
+      const myRegistered = isMySheetRegisteredInRoom();
+      const myInParty = myRegistered && isPlayerInParty(mpState.playerId);
+      let selfActionBtn = '';
+      if (!myRegistered && !isHumanDmOnly()) {
+        selfActionBtn = `<button type="button" onclick="openRoomJoinCharacterModal()" class="shrink-0 whitespace-nowrap text-[10px] border rounded px-2 py-0.5 bg-crimson-700 text-parchment-50 border-crimson-900 font-bold hover:brightness-110 transition">🎭 Escolher / Criar Personagem</button>`;
+      } else if (myRegistered && !myInParty && !isHumanDmOnly()) {
+        const safeMyPid = mpState.playerId.replace(/'/g, "\\'");
+        selfActionBtn = `<button type="button" onclick="setPlayerInParty('${safeMyPid}', true)" class="shrink-0 whitespace-nowrap text-[10px] border rounded px-2 py-0.5 bg-moss-700 text-parchment-50 border-moss-800 font-bold hover:brightness-110 transition" title="Seu personagem está na Reserva (fora da narração do Mestre IA). Clique para adicionar ao grupo ativo.">➕ Adicionar ${escapeHtml(state.character.name || 'meu personagem')} ao Grupo</button>`;
+      }
+
+      const reservePill = reserveCount > 0
+        ? `<button type="button" onclick="openMultiplayerModal()" class="shrink-0 whitespace-nowrap text-[10px] border rounded px-1.5 py-0.5 bg-parchment-200 border-sepia-400 text-sepia-800 hover:bg-parchment-300 transition" title="Ver personagens na Reserva ou não assumidos (fora da narração do Mestre IA)">🎒 +${reserveCount} reserva</button>`
+        : '';
+
+      if (!partyEntries.length) {
+        pillsBox.innerHTML = dmBadge + selfActionBtn + reservePill +
+          (!selfActionBtn ? '<span class="text-[10px] text-sepia-700 italic">Nenhum personagem no grupo ativo — gerencie em 🌐 Online.</span>' : '');
         return;
       }
 
-      pillsBox.innerHTML = dmBadge + entries.map(([pid, pdata]) => {
+      const partyHtml = partyEntries.map(([pid, pdata]) => {
         const ch = pdata?.character || {};
         const name = ch.name || pdata?.name || 'Aventureiro';
         const hp = ch.hp !== undefined ? ch.hp : '?';
@@ -2426,7 +2446,7 @@
 
         const seenStr = formatRelativeSeen(getPlayerLastSeen(pid, pdata));
         return `
-          <button type="button" onclick="openTeammateSheetModal('${safePid}')" class="shrink-0 whitespace-nowrap text-[10px] border rounded px-1.5 py-0.5 flex items-center gap-1 hover:brightness-95 transition ${cls}" title="${escapeHtml(name)} • ${seenStr} • Clique para ver ficha">
+          <button type="button" onclick="openTeammateSheetModal('${safePid}')" class="shrink-0 whitespace-nowrap text-[10px] border rounded px-1.5 py-0.5 flex items-center gap-1 hover:brightness-95 transition ${cls}" title="${escapeHtml(name)} • No Grupo Ativo • ${seenStr} • Clique para ver ficha">
             <span>${statusIcon}</span>
             <span class="font-bold truncate max-w-[100px]">${escapeHtml(name)}</span>
             ${isHost ? '<span title="Anfitrião">👑</span>' : ''}
@@ -2435,6 +2455,8 @@
           </button>
         `;
       }).join('');
+
+      pillsBox.innerHTML = dmBadge + partyHtml + selfActionBtn + reservePill;
     }
 
     function openTeammateSheetModal(pid) {
@@ -2477,12 +2499,30 @@
       `;
 
       const safePid = pid.replace(/'/g, "\\'");
-      const actionsHtml = !isMe
-        ? `<button onclick="assumePlayerSlot('${safePid}');closeModal();" class="mr-auto btn-bronze px-3 py-1.5 rounded text-xs" title="Assumir o controle desta ficha neste dispositivo">🔄 Assumir Ficha</button>
-           <button onclick="closeModal()" class="btn-crimson px-3.5 py-1.5 rounded text-xs">Fechar</button>`
-        : `<button onclick="closeModal()" class="btn-crimson px-3.5 py-1.5 rounded text-xs">Fechar</button>`;
+      const safeCharName = (c.name || 'Aventureiro').replace(/'/g, "\\'");
+      const inParty = isPlayerInParty(pid);
+      const unclaimed = isPlayerUnclaimed(pid, pdata);
+      const canDel = canDeletePlayerSlot(pid, pdata);
+      const statusBadge = unclaimed
+        ? `<span class="inline-block bg-amber-100 border border-amber-700/50 text-amber-900 rounded px-1.5 py-0.5 text-[10px] font-bold">🔓 Ficha Não Assumida (fora da narração)</span>`
+        : (inParty
+            ? `<span class="inline-block bg-moss-100 border border-moss-700/50 text-moss-800 rounded px-1.5 py-0.5 text-[10px] font-bold">⚔ No Grupo Ativo (considerado pelo Mestre IA)</span>`
+            : `<span class="inline-block bg-parchment-200 border border-sepia-400 text-sepia-800 rounded px-1.5 py-0.5 text-[10px] font-bold">🎒 Na Reserva (ignorado pelo Mestre IA)</span>`);
 
-      openModal(`📋 Ficha de ${c.name}`, bodyHtml, actionsHtml);
+      const finalBodyHtml = `<div class="mb-2">${statusBadge}</div>` + bodyHtml;
+      const groupToggleBtn = !unclaimed
+        ? `<button type="button" onclick="togglePlayerInParty('${safePid}', 'close')" class="btn-bronze px-2.5 py-1.5 rounded text-xs" title="${inParty ? 'Mover para Reserva (o Mestre IA deixa de narrar este personagem)' : 'Adicionar ao Grupo Ativo (o Mestre IA passa a narrar este personagem)'}">${inParty ? '➖ Tirar do Grupo' : '➕ Adicionar ao Grupo'}</button>`
+        : '';
+      const actionsHtml = `
+        <div class="mr-auto flex flex-wrap gap-1.5">
+          ${groupToggleBtn}
+          ${!isMe ? `<button type="button" onclick="assumePlayerSlot('${safePid}');closeModal();" class="btn-tsrblue px-2.5 py-1.5 rounded text-xs" title="Assumir o controle desta ficha neste dispositivo">🔄 Assumir</button>` : `<button type="button" onclick="releaseMyCharacterSlot('online')" class="btn-bronze px-2.5 py-1.5 rounded text-xs text-amber-900" title="Soltar esta ficha para que possa ser assumida em outro dispositivo ou apagada">🔓 Liberar</button>`}
+          ${canDel ? `<button type="button" onclick="confirmRemovePlayerFromRoom('${safePid}', '${safeCharName}', 'online')" class="btn-bronze px-2.5 py-1.5 rounded text-xs text-crimson-700" title="Apagar esta ficha permanentemente da sala">🗑 Apagar</button>` : ''}
+        </div>
+        <button type="button" onclick="closeModal()" class="btn-crimson px-3.5 py-1.5 rounded text-xs">Fechar</button>
+      `;
+
+      openModal(`📋 Ficha de ${c.name}`, finalBodyHtml, actionsHtml);
     }
 
     const OOC_REACTIONS = [
@@ -2577,9 +2617,11 @@
       const totalPlayers = Math.max(1, playerIds.length);
       const pendingMap = mpState.pendingActions || {};
       const readyCount = playerIds.filter(pid => Boolean(pendingMap[pid]?.ready)).length;
-      const actionEntries = Object.entries(pendingMap).filter(([, act]) =>
-        act && ((act.text && act.text.trim()) || (Array.isArray(act.rolls) && act.rolls.length > 0))
+      const actionEntries = Object.entries(pendingMap).filter(([pid, act]) =>
+        act && isPlayerInParty(pid) && ((act.text && act.text.trim()) || (Array.isArray(act.rolls) && act.rolls.length > 0))
       );
+      const myRegistered = isMySheetRegisteredInRoom();
+      const myInParty = myRegistered && isPlayerInParty(mpState.playerId);
 
       const myPending = pendingMap[mpState.playerId] || null;
       const myReady = Boolean(myPending?.ready);
@@ -2646,6 +2688,7 @@
         ? (iAmHumanDm ? 'Você é o Mestre — narre abaixo' : 'Aguardando Mestre Humano')
         : (isModeB ? 'Último ✓ Pronto dispara o Mestre' : 'Aguardando Host disparar');
 
+      const safeMyPid = (mpState.playerId || '').replace(/'/g, "\\'");
       const actionControlsHtml = iAmHumanDm
         ? (actionEntries.length > 0
             ? `<label class="flex items-center gap-1.5 text-[10.5px] text-sepia-900 cursor-pointer">
@@ -2654,12 +2697,20 @@
                </label>
                <button type="button" onclick="flushPendingQueueOnly()" class="ml-auto btn-bronze text-[10px] px-2 py-0.5 rounded" title="Mover as ações da fila para a Crônica sem narrar ainda">📥 Só arquivar fila</button>`
             : `<span class="text-[10px] text-sepia-700">🎭 Modo Mestre Humano ativo — escreva abaixo para publicar direto na Crônica.</span>`)
-        : `<button type="button" onclick="toggleMyReadyStatus()" ${!myHasAction && !myReady ? 'disabled' : ''} class="${myReady ? 'btn-bronze' : 'bg-moss-700 hover:brightness-110 text-parchment-50 border border-moss-800 font-semibold'} disabled:opacity-45 text-[11px] px-2.5 py-1 rounded transition">
-             ${myReady ? '↺ Voltar a Editar' : '✓ Marcar Pronto'}
-           </button>
-           ${myHasAction ? `<button type="button" onclick="openEditPendingActionModal()" class="btn-bronze text-[11px] px-2 py-1 rounded" title="Editar texto ou privacidade da sua ação na fila">✏️ Editar</button><button type="button" onclick="clearMyPendingAction()" class="btn-bronze text-[11px] px-2 py-1 rounded text-crimson-800" title="Limpar sua ação desta rodada">🗑 Limpar</button>` : ''}
-           ${isHost ? `<button type="button" onclick="openHostDirectiveModal()" class="${state.hostSecretNote ? 'btn-tsrblue' : 'btn-bronze'} text-[11px] px-2 py-1 rounded" title="Diretriz Oculta do Anfitrião para o Mestre IA">${state.hostSecretNote ? '👑 Nota ✓' : '👑 Nota'}</button>` : ''}
-           ${canDispatch && actionEntries.length > 0 ? `<button type="button" onclick="dispatchMultiplayerRound(true)" class="ml-auto btn-crimson text-[11px] px-2.5 py-1 rounded shadow-sm" title="Fechar a rodada agora com as ações da fila e chamar o Mestre IA">➤ Enviar Rodada ao Mestre</button>` : ''}`;
+        : (!myRegistered
+            ? `<span class="text-[10.5px] text-amber-900">👁 Modo Espectador (sem ficha assumida).</span>
+               <button type="button" onclick="openRoomJoinCharacterModal()" class="btn-crimson text-[10.5px] px-2.5 py-1 rounded">🎭 Escolher / Criar Personagem</button>
+               ${canDispatch && actionEntries.length > 0 ? `<button type="button" onclick="dispatchMultiplayerRound(true)" class="ml-auto btn-crimson text-[11px] px-2.5 py-1 rounded shadow-sm">➤ Enviar Rodada ao Mestre</button>` : ''}`
+            : (!myInParty
+                ? `<span class="text-[10.5px] text-amber-900">🎒 <strong>${escapeHtml(state.character.name || 'Seu personagem')}</strong> está na Reserva (fora da narração).</span>
+                   <button type="button" onclick="setPlayerInParty('${safeMyPid}', true)" class="bg-moss-700 hover:brightness-110 text-parchment-50 border border-moss-800 font-semibold text-[10.5px] px-2.5 py-1 rounded">➕ Adicionar ao Grupo</button>
+                   ${canDispatch && actionEntries.length > 0 ? `<button type="button" onclick="dispatchMultiplayerRound(true)" class="ml-auto btn-crimson text-[11px] px-2.5 py-1 rounded shadow-sm">➤ Enviar Rodada ao Mestre</button>` : ''}`
+                : `<button type="button" onclick="toggleMyReadyStatus()" ${!myHasAction && !myReady ? 'disabled' : ''} class="${myReady ? 'btn-bronze' : 'bg-moss-700 hover:brightness-110 text-parchment-50 border border-moss-800 font-semibold'} disabled:opacity-45 text-[11px] px-2.5 py-1 rounded transition">
+                     ${myReady ? '↺ Voltar a Editar' : '✓ Marcar Pronto'}
+                   </button>
+                   ${myHasAction ? `<button type="button" onclick="openEditPendingActionModal()" class="btn-bronze text-[11px] px-2 py-1 rounded" title="Editar texto ou privacidade da sua ação na fila">✏️ Editar</button><button type="button" onclick="clearMyPendingAction()" class="btn-bronze text-[11px] px-2 py-1 rounded text-crimson-800" title="Limpar sua ação desta rodada">🗑 Limpar</button>` : ''}
+                   ${isHost ? `<button type="button" onclick="openHostDirectiveModal()" class="${state.hostSecretNote ? 'btn-tsrblue' : 'btn-bronze'} text-[11px] px-2 py-1 rounded" title="Diretriz Oculta do Anfitrião para o Mestre IA">${state.hostSecretNote ? '👑 Nota ✓' : '👑 Nota'}</button>` : ''}
+                   ${canDispatch && actionEntries.length > 0 ? `<button type="button" onclick="dispatchMultiplayerRound(true)" class="ml-auto btn-crimson text-[11px] px-2.5 py-1 rounded shadow-sm" title="Fechar a rodada agora com as ações da fila e chamar o Mestre IA">➤ Enviar Rodada ao Mestre</button>` : ''}`));
 
       panel.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-1 text-[10.5px]">
@@ -2674,16 +2725,17 @@
     }
 
     function scheduleSyncMySheetToFirebase() {
-      if (!isOnlineMode() || isHumanDmOnly()) return;
+      if (!isOnlineMode() || isHumanDmOnly() || !isMySheetRegisteredInRoom()) return;
       clearTimeout(mpState.syncTimer);
       mpState.syncTimer = setTimeout(() => {
-        if (!isOnlineMode() || isHumanDmOnly()) return;
+        if (!isOnlineMode() || isHumanDmOnly() || !isMySheetRegisteredInRoom()) return;
         const payload = sanitizeForFirebase({
           uid: mpState.authUid,
           name: state.character.name || 'Aventureiro',
+          unclaimed: false,
           character: state.character
         });
-        getRoomRef(`players/${mpState.playerId}`).set(payload).catch(err => console.warn('Sync sheet err:', err));
+        getRoomRef(`players/${mpState.playerId}`).update(payload).catch(err => console.warn('Sync sheet err:', err));
         touchMyLastSeen();
       }, 380);
     }
@@ -2741,6 +2793,7 @@
         }
 
         if (!exists && options.createNew) {
+          const isHumanInit = (options.triggerMode || 'B') === 'HUMAN';
           const initialMeta = sanitizeForFirebase({
             name: (options.roomName || '').trim() || `Campanha ${code}`,
             hostId: mpState.playerId,
@@ -2748,6 +2801,8 @@
             activeSetting: state.activeSetting || '',
             currentChapter: state.currentChapter || '',
             campaignMemory: options.importCurrent ? (state.campaignMemory || '') : '',
+            partyManaged: true,
+            partyMembers: isHumanInit ? null : { [mpState.playerId]: true },
             round: 1,
             dmLock: null,
             createdAt: Date.now(),
@@ -2770,23 +2825,43 @@
         mpState.activeSubTab = 'chronicle';
         try { localStorage.setItem(MP_LAST_ROOM_KEY, code); } catch {}
 
-        // Carrega meta atual para saber se o usuário é o Mestre Humano sem personagem
-        const roomMetaSnap = await roomRef.child('meta').once('value');
+        // Carrega meta, lista de personagens e presença antes de decidir se precisa abrir seletor de ficha
+        const [roomMetaSnap, allPlayersSnap, allPresenceSnap] = await Promise.all([
+          roomRef.child('meta').once('value'),
+          roomRef.child('players').once('value'),
+          roomRef.child('presence').once('value')
+        ]);
         const roomMetaVal = roomMetaSnap.val() || {};
         mpState.meta = roomMetaVal;
+        mpState.players = allPlayersSnap.val() || {};
+        mpState.presence = allPresenceSnap.val() || {};
         const joiningAsHumanDmHost = roomMetaVal.triggerMode === 'HUMAN' && roomMetaVal.hostId === mpState.playerId;
 
-        // Verifica se já existe ficha deste playerId na sala; se sim, carrega-a; senão sobe a ficha atual (exceto se for Mestre Humano)
-        const existingPlayerSnap = await roomRef.child(`players/${mpState.playerId}`).once('value');
-        if (existingPlayerSnap.exists() && existingPlayerSnap.val()?.character) {
-          state.character = { ...createDefaultCharacter(), ...existingPlayerSnap.val().character };
-        } else if (!joiningAsHumanDmHost) {
-          await roomRef.child(`players/${mpState.playerId}`).set(sanitizeForFirebase({
-            uid: mpState.authUid,
-            name: state.character.name || 'Aventureiro',
-            character: state.character
-          }));
+        const existingPlayerVal = mpState.players[mpState.playerId] || null;
+        mpState.needsCharChoice = false;
+
+        if (!exists && options.createNew) {
+          // Sala recém-criada: registra automaticamente a ficha do anfitrião (exceto Mestre Humano)
+          if (!joiningAsHumanDmHost) {
+            const hostEntry = sanitizeForFirebase({
+              uid: mpState.authUid,
+              name: state.character.name || 'Aventureiro',
+              unclaimed: false,
+              createdAt: Date.now(),
+              character: state.character
+            });
+            await roomRef.child(`players/${mpState.playerId}`).set(hostEntry);
+            await roomRef.child(`presence/${mpState.playerId}`).set(Date.now());
+            mpState.players[mpState.playerId] = hostEntry;
+          }
+        } else if (existingPlayerVal && existingPlayerVal.character && !existingPlayerVal.unclaimed) {
+          // Mesmo dispositivo retornando à sala: restaura automaticamente a ficha já assumida
+          state.character = { ...createDefaultCharacter(), ...existingPlayerVal.character };
           await roomRef.child(`presence/${mpState.playerId}`).set(Date.now());
+        } else if (!joiningAsHumanDmHost) {
+          // Outro dispositivo (ou ficha liberada): NÃO gera personagem duplicado automaticamente!
+          // Abre o seletor para assumir um existente, criar novo ou entrar como espectador.
+          mpState.needsCharChoice = true;
         }
 
         // Assina todos os nós em tempo real
@@ -2980,7 +3055,12 @@
 
         updateMultiplayerHeaderUI();
         renderAll();
-        showToast(`Conectado à sala online ${code}!`);
+        if (mpState.needsCharChoice) {
+          openRoomJoinCharacterModal();
+          showToast(`Conectado à sala ${code}! Escolha assumir uma ficha ou criar um novo personagem.`);
+        } else {
+          showToast(`Conectado à sala online ${code}!`);
+        }
         return true;
       } catch (err) {
         console.error('Erro Firebase:', err);
@@ -3135,6 +3215,7 @@
       mpState.activeSubTab = 'chronicle';
       try { localStorage.removeItem(MP_LAST_ROOM_KEY); } catch {}
 
+      mpState.needsCharChoice = false;
       mpState.activeEffects = [];
       mpState.combatTracker = { active: false, round: 0, enemies: [] };
       if (mpState.soloSnapshot) {
@@ -3154,22 +3235,188 @@
       showToast(`Desconectado da sala ${oldCode}. Modo Solo restaurado.`);
     }
 
-    async function assumePlayerSlot(targetPid) {
+    async function assumePlayerSlot(targetPid, silent = false) {
       if (!isOnlineMode() || !mpState.players?.[targetPid]) return;
       setMyPlayerId(targetPid);
-      const ch = mpState.players[targetPid].character;
+      mpState.needsCharChoice = false;
+      const pdata = mpState.players[targetPid];
+      const ch = pdata.character;
       if (ch) {
         state.character = { ...createDefaultCharacter(), ...ch };
         saveState();
       }
+      await getRoomRef(`players/${targetPid}`).update(sanitizeForFirebase({
+        uid: mpState.authUid,
+        unclaimed: false
+      })).catch(() => {});
+      await getRoomRef(`presence/${targetPid}`).set(Date.now()).catch(() => {});
+      if (mpState.players[targetPid]) mpState.players[targetPid].unclaimed = false;
+      updateMultiplayerHeaderUI();
       renderAll();
       renderPartyBar();
       renderMpQueuePanel();
-      showToast(`Você assumiu o personagem ${state.character.name} neste dispositivo.`);
+      if (!silent) {
+        const inParty = isPlayerInParty(targetPid);
+        showToast(inParty
+          ? `✓ Você assumiu ${state.character.name} (no Grupo Ativo) neste dispositivo!`
+          : `✓ Você assumiu ${state.character.name} (na Reserva — clique em ➕ Adicionar ao Grupo para entrar em cena).`
+        );
+      }
+    }
+
+    async function releaseMyCharacterSlot(returnModal = 'online') {
+      if (!isOnlineMode() || !isMySheetRegisteredInRoom()) return;
+      const oldPid = mpState.playerId;
+      const oldName = mpState.players?.[oldPid]?.character?.name || state.character.name || 'Aventureiro';
+      const wasHost = isCurrentUserHost();
+
+      const freshPid = 'pl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      await getRoomRef(`players/${oldPid}/unclaimed`).set(true);
+      await getRoomRef(`pendingActions/${oldPid}`).remove();
+      await setPlayerInParty(oldPid, false, { silent: true, noModalRefresh: true });
+      if (wasHost) {
+        await getRoomRef('meta/hostId').set(freshPid);
+      }
+      setMyPlayerId(freshPid);
+      updateMultiplayerHeaderUI();
+      renderPartyBar();
+      renderMpQueuePanel();
+      showToast(`🔓 Ficha "${oldName}" liberada! Agora ela aparece como Não Assumida e pode ser assumida ou apagada.`);
+      if (returnModal === 'join') openRoomJoinCharacterModal();
+      else if (returnModal === 'online') openMultiplayerModal();
+      else closeModal();
+    }
+
+    async function registerNewCharacterInRoom(addToParty = true) {
+      if (!isOnlineMode()) return;
+      const nameInp = document.getElementById('joinNewCharName');
+      const customName = nameInp ? nameInp.value.trim() : '';
+      if (customName) {
+        state.character.name = customName;
+      }
+      const wasHost = isCurrentUserHost();
+      const newPid = 'pl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      setMyPlayerId(newPid);
+      mpState.needsCharChoice = false;
+
+      const entry = sanitizeForFirebase({
+        uid: mpState.authUid,
+        name: state.character.name || 'Aventureiro',
+        unclaimed: false,
+        createdAt: Date.now(),
+        character: state.character
+      });
+      await getRoomRef(`players/${newPid}`).set(entry);
+      await getRoomRef(`presence/${newPid}`).set(Date.now());
+      if (wasHost) {
+        await getRoomRef('meta/hostId').set(newPid);
+      }
+      mpState.players[newPid] = entry;
+      await setPlayerInParty(newPid, Boolean(addToParty), { silent: true, noModalRefresh: true });
+      saveState();
+      closeModal();
+      updateMultiplayerHeaderUI();
+      renderAll();
+      renderPartyBar();
+      renderMpQueuePanel();
+      showToast(addToParty
+        ? `⚔ Novo personagem "${state.character.name}" criado e adicionado ao Grupo Ativo!`
+        : `🎒 Novo personagem "${state.character.name}" criado na Reserva (adicione ao grupo quando entrar em cena).`
+      );
+    }
+
+    function openRoomJoinCharacterModal() {
+      if (!isOnlineMode()) return;
+      const meta = mpState.meta || {};
+      const allEntries = Object.entries(mpState.players || {}).filter(([, p]) => p && p.character);
+
+      const listHtml = allEntries.length
+        ? allEntries.map(([pid, p]) => {
+            const ch = p.character || {};
+            const isMe = pid === mpState.playerId;
+            const inParty = isPlayerInParty(pid);
+            const unclaimed = isPlayerUnclaimed(pid, p);
+            const canDel = canDeletePlayerSlot(pid, p);
+            const seenStr = formatRelativeSeen(getPlayerLastSeen(pid, p));
+            const safePid = pid.replace(/'/g, "\\'");
+            const safeName = (ch.name || 'Aventureiro').replace(/'/g, "\\'");
+            const statusTag = unclaimed
+              ? '<span class="text-[9.5px] bg-amber-100 border border-amber-700/50 text-amber-900 rounded px-1 py-0.5 font-bold">🔓 Não assumida</span>'
+              : (inParty
+                  ? '<span class="text-[9.5px] bg-moss-100 border border-moss-700/50 text-moss-800 rounded px-1 py-0.5 font-bold">⚔ No Grupo</span>'
+                  : '<span class="text-[9.5px] bg-parchment-200 border border-sepia-400 text-sepia-700 rounded px-1 py-0.5 font-bold">🎒 Reserva</span>');
+
+            return `
+              <div class="bg-parchment-50 border ${isMe ? 'border-crimson-700' : 'border-sepia-400'} rounded p-2 space-y-1.5 text-xs">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1">
+                      <strong class="text-crimson-800">${escapeHtml(ch.name || 'Aventureiro')}</strong>
+                      ${statusTag}
+                      ${isMe ? '<span class="text-[9.5px] text-moss-700 font-bold">[Atual]</span>' : ''}
+                    </div>
+                    <div class="text-[10px] text-sepia-700">${escapeHtml(ch.race || '')} ${escapeHtml(getCharacterClassDisplay(ch))} • PV ${ch.hp ?? '?'}/${ch.hpMax ?? '?'} • CA ${ch.ac ?? '?'} • ${seenStr}</div>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${!isMe
+                    ? `<button type="button" onclick="assumePlayerSlot('${safePid}');closeModal();" class="btn-tsrblue px-2.5 py-1 rounded text-[10.5px]">🔄 Assumir Personagem</button>`
+                    : `<button type="button" onclick="closeModal()" class="btn-bronze px-2.5 py-1 rounded text-[10.5px]">✓ Continuar com este</button>`}
+                  ${!unclaimed ? `<button type="button" onclick="togglePlayerInParty('${safePid}', 'join')" class="btn-bronze px-2 py-1 rounded text-[10.5px]" title="${inParty ? 'Tirar do grupo ativo' : 'Adicionar ao grupo ativo (lido pelo Mestre IA)'}">${inParty ? '➖ Tirar do Grupo' : '➕ Adicionar ao Grupo'}</button>` : ''}
+                  ${canDel ? `<button type="button" onclick="confirmRemovePlayerFromRoom('${safePid}', '${safeName}', 'join')" class="ml-auto btn-bronze px-2 py-1 rounded text-[10.5px] text-crimson-700" title="Apagar esta ficha da sala">🗑 Apagar Ficha</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')
+        : `<div class="bg-parchment-50 border border-dashed border-sepia-400 rounded p-3 text-center text-sepia-600 italic">Nenhum personagem cadastrado nesta sala ainda.</div>`;
+
+      const localCh = state.character || {};
+      const bodyHtml = `
+        <div class="space-y-3 text-xs font-mono">
+          <div class="bg-tsrblue-100/60 border border-tsrblue-700/40 rounded p-2.5 text-sepia-900 leading-relaxed">
+            Você entrou na sala <strong>${escapeHtml(mpState.roomCode)}</strong>${meta.name ? ` (${escapeHtml(meta.name)})` : ''}.
+            Escolha <strong>assumir um personagem já existente</strong> (ideal ao abrir em outro aparelho) ou <strong>criar um novo</strong> — nada é duplicado automaticamente!
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-[10.5px] font-display font-bold text-crimson-800 uppercase">Personagens na Sala (${allEntries.length})</div>
+            <div class="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">${listHtml}</div>
+          </div>
+
+          <div class="bg-parchment-50 border border-sepia-500 rounded p-2.5 space-y-2">
+            <div class="text-[10.5px] font-display font-bold text-crimson-800 uppercase">+ Criar Novo Personagem na Sala</div>
+            <div class="text-[10px] text-sepia-700">Usa sua ficha local atual (<strong>${escapeHtml(localCh.race || 'Humano')} ${escapeHtml(getCharacterClassDisplay(localCh))}</strong>).</div>
+            <input id="joinNewCharName" type="text" value="${escapeHtml(localCh.name || 'Aventureiro')}" placeholder="Nome do novo personagem" class="input-parchment w-full rounded px-2 py-1 text-xs font-bold" />
+            <label class="flex items-center gap-1.5 text-[11px] text-sepia-900 cursor-pointer">
+              <input id="joinAddToPartyChk" type="checkbox" checked class="accent-red-800" />
+              <span>Adicionar ao <strong>Grupo Ativo</strong> (considerado pelo Mestre IA na narração)</span>
+            </label>
+            <div class="flex justify-end">
+              <button type="button" onclick="registerNewCharacterInRoom(Boolean(document.getElementById('joinAddToPartyChk')?.checked))" class="btn-crimson px-3.5 py-1.5 rounded text-xs font-display uppercase">+ Criar Novo Personagem</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const actionsHtml = `
+        <button type="button" onclick="mpState.needsCharChoice=false;closeModal();renderPartyBar();renderMpQueuePanel();showToast('👁 Entrou como Espectador (você pode escolher ou criar um personagem quando quiser).');" class="mr-auto btn-bronze px-3 py-1.5 rounded text-xs">👁 Entrar Só como Espectador</button>
+        <button type="button" onclick="leaveOnlineRoom();closeModal();" class="px-2.5 py-1.5 text-xs text-crimson-700 hover:underline">Sair da Sala</button>
+      `;
+
+      openModal(`🎭 Personagens da Sala ${mpState.roomCode}`, bodyHtml, actionsHtml);
     }
 
     async function queuePlayerAction(text, isRoll = false, displayText = null, forceSecret = null) {
       if (!isOnlineMode()) return;
+      if (!isMySheetRegisteredInRoom()) {
+        showToast('Escolha ou crie um personagem na sala antes de enviar ações.', true);
+        openRoomJoinCharacterModal();
+        return;
+      }
+      if (!isPlayerInParty(mpState.playerId)) {
+        showToast('Seu personagem está na Reserva (fora da narração). Clique em "➕ Adicionar ao Grupo" para agir na rodada.', true);
+        return;
+      }
       const pid = mpState.playerId;
       const cur = mpState.pendingActions?.[pid] || {
         charName: state.character.name || 'Aventureiro',
@@ -3626,7 +3873,7 @@
       if (!isOnlineMode()) return;
       const code = mpState.roomCode;
       const meta = mpState.meta || {};
-      const playerIds = Object.keys(mpState.players || {});
+      const playerIds = getActivePlayerIds();
       const pending = mpState.pendingActions || {};
       const waitingNames = playerIds
         .filter(id => !pending[id]?.ready)
@@ -3673,29 +3920,51 @@
         const scribeOn = state.agentsConfig?.scribeEnabled !== false;
         const cronOn = state.agentsConfig?.chronicleEnabled !== false;
 
-        const playersHtml = Object.entries(mpState.players || {}).map(([pid, p]) => {
+        const allEntries = Object.entries(mpState.players || {}).filter(([, p]) => p && p.character);
+        const partyEntries = allEntries.filter(([pid]) => isPlayerInParty(pid));
+        const reserveEntries = allEntries.filter(([pid]) => !isPlayerInParty(pid));
+
+        const renderRoomPlayerRow = ([pid, p], inParty) => {
           const ch = p?.character || {};
           const isMe = pid === mpState.playerId;
           const afk = isPlayerAfk(pid);
+          const unclaimed = isPlayerUnclaimed(pid, p);
+          const canDel = canDeletePlayerSlot(pid, p);
           const safePid = pid.replace(/'/g, "\\'");
           const safeCharName = (ch.name || 'Aventureiro').replace(/'/g, "\\'");
           return `
-            <div class="flex items-center justify-between gap-1.5 bg-parchment-50 border border-sepia-300 rounded px-2 py-1.5 text-xs">
-              <div class="min-w-0">
-                <strong class="text-crimson-800">${escapeHtml(ch.name || 'Aventureiro')}</strong>
-                <span class="text-sepia-600">(${escapeHtml(ch.race || '')} ${escapeHtml(getCharacterClassDisplay(ch))})</span>
-                <span class="text-[9.5px] text-sepia-500 ml-1">• ${formatRelativeSeen(getPlayerLastSeen(pid, p))}</span>
-                ${isMe ? '<span class="text-moss-700 font-bold ml-1">[Você]</span>' : ''}
-                ${afk ? '<span class="text-amber-800 font-bold ml-1">[💤 AFK]</span>' : ''}
+            <div class="bg-parchment-50 border ${inParty ? 'border-moss-700/45' : 'border-sepia-300'} rounded px-2 py-1.5 text-xs space-y-1">
+              <div class="flex items-center justify-between gap-1.5">
+                <div class="min-w-0">
+                  <strong class="text-crimson-800">${escapeHtml(ch.name || 'Aventureiro')}</strong>
+                  <span class="text-sepia-600">(${escapeHtml(ch.race || '')} ${escapeHtml(getCharacterClassDisplay(ch))})</span>
+                  <span class="text-[9.5px] text-sepia-500 ml-1">• ${formatRelativeSeen(getPlayerLastSeen(pid, p))}</span>
+                  ${isMe ? '<span class="text-moss-700 font-bold ml-1">[Você]</span>' : ''}
+                  ${afk ? '<span class="text-amber-800 font-bold ml-1">[💤 AFK]</span>' : ''}
+                  ${unclaimed ? '<span class="text-amber-900 font-bold ml-1">[🔓 Não assumida]</span>' : ''}
+                </div>
               </div>
-              <div class="flex items-center gap-1 shrink-0">
-                ${isHost ? `<button type="button" onclick="togglePlayerAfk('${safePid}')" class="btn-bronze px-1.5 py-0.5 rounded text-[10px]" title="Marcar/desmarcar ausente (não trava a rodada)">${afk ? '✓ Ativar' : '💤 AFK'}</button>` : ''}
-                ${!isMe ? `<button type="button" onclick="assumePlayerSlot('${safePid}');closeModal();" class="btn-bronze px-1.5 py-0.5 rounded text-[10px]">Assumir</button>` : ''}
-                ${(isHost && !isMe) ? `<button type="button" onclick="confirmRemovePlayerFromRoom('${safePid}', '${safeCharName}')" class="btn-bronze px-1.5 py-0.5 rounded text-[10px] text-crimson-700" title="Remover personagem da sala">🗑</button>` : ''}
+              <div class="flex flex-wrap items-center gap-1">
+                ${!unclaimed
+                  ? (inParty
+                      ? `<button type="button" onclick="togglePlayerInParty('${safePid}', 'online')" class="btn-bronze px-1.5 py-0.5 rounded text-[10px]" title="Mover para a Reserva (o Mestre IA deixa de incluir este personagem na narração)">➖ Tirar do Grupo</button>`
+                      : `<button type="button" onclick="togglePlayerInParty('${safePid}', 'online')" class="bg-moss-700 hover:brightness-110 text-parchment-50 border border-moss-800 font-semibold px-1.5 py-0.5 rounded text-[10px]" title="Adicionar ao Grupo Ativo (o Mestre IA passa a considerar este personagem na narração)">➕ Adicionar ao Grupo</button>`)
+                  : `<button type="button" onclick="assumePlayerSlot('${safePid}');setPlayerInParty('${safePid}', true, { silent: true, noModalRefresh: true });closeModal();" class="bg-moss-700 hover:brightness-110 text-parchment-50 border border-moss-800 font-semibold px-1.5 py-0.5 rounded text-[10px]" title="Assumir esta ficha e colocá-la no grupo ativo">🔄 Assumir + Grupo</button>`}
+                ${(isHost && inParty) ? `<button type="button" onclick="togglePlayerAfk('${safePid}')" class="btn-bronze px-1.5 py-0.5 rounded text-[10px]" title="Marcar/desmarcar ausente (não trava a rodada)">${afk ? '✓ Ativar' : '💤 AFK'}</button>` : ''}
+                ${!isMe ? `<button type="button" onclick="assumePlayerSlot('${safePid}');closeModal();" class="btn-tsrblue px-1.5 py-0.5 rounded text-[10px]">Assumir</button>` : `<button type="button" onclick="releaseMyCharacterSlot('online')" class="btn-bronze px-1.5 py-0.5 rounded text-[10px] text-amber-900" title="Soltar esta ficha para assumir em outro dispositivo ou apagar">🔓 Liberar</button>`}
+                ${canDel ? `<button type="button" onclick="confirmRemovePlayerFromRoom('${safePid}', '${safeCharName}', 'online')" class="ml-auto btn-bronze px-1.5 py-0.5 rounded text-[10px] text-crimson-700" title="Apagar ficha da sala">🗑 Apagar</button>` : ''}
               </div>
             </div>
           `;
-        }).join('');
+        };
+
+        const activePartyHtml = partyEntries.length
+          ? partyEntries.map(e => renderRoomPlayerRow(e, true)).join('')
+          : '<div class="italic text-sepia-600">Nenhum personagem no Grupo Ativo. Clique em ➕ Adicionar ao Grupo abaixo.</div>';
+
+        const reserveHtml = reserveEntries.length
+          ? reserveEntries.map(e => renderRoomPlayerRow(e, false)).join('')
+          : '';
 
         const hostPanelHtml = isHost ? `
           <div class="bg-parchment-50 border border-tsrblue-700/40 rounded p-2.5 space-y-2">
@@ -3749,10 +4018,20 @@
 
             ${hostPanelHtml}
 
-            <div class="space-y-1.5">
-              <div class="text-[10px] font-display font-bold text-crimson-800 uppercase">Aventureiros na Sala (${Object.keys(mpState.players || {}).length})</div>
-              ${playersHtml || '<div class="italic text-sepia-600">Nenhum aventureiro ainda.</div>'}
-              <p class="text-[10px] text-sepia-600">Trocou de celular ou abriu no PC? Clique em <strong>Assumir</strong> ao lado do seu personagem.</p>
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-[10px] font-display font-bold text-moss-800 uppercase">⚔ Grupo Ativo — Narrado pelo Mestre IA (${partyEntries.length})</div>
+                <button type="button" onclick="openRoomJoinCharacterModal()" class="btn-bronze px-2 py-0.5 rounded text-[10px]">🎭 Trocar / Novo</button>
+              </div>
+              <div class="space-y-1.5">${activePartyHtml}</div>
+
+              ${reserveHtml ? `
+                <div class="pt-1.5 border-t border-sepia-300 space-y-1.5">
+                  <div class="text-[10px] font-display font-bold text-sepia-700 uppercase">🎒 Reserva &amp; Fichas Não Assumidas — Fora da Narração (${reserveEntries.length})</div>
+                  ${reserveHtml}
+                </div>
+              ` : ''}
+              <p class="text-[10px] text-sepia-600">Apenas personagens no <strong>Grupo Ativo</strong> entram no contexto do Mestre IA e na fila de rodadas. Fichas liberadas ou na Reserva podem ser apagadas em <strong>🗑 Apagar</strong>.</p>
             </div>
           </div>
         `;
@@ -3823,7 +4102,7 @@
     async function handleJoinRoomClick() {
       const code = document.getElementById('mpJoinCodeInput')?.value || '';
       const ok = await connectToRoom(code, { mustExist: true });
-      if (ok) closeModal();
+      if (ok && !mpState.needsCharChoice) closeModal();
     }
 
     async function handleCreateRoomClick() {
@@ -3844,14 +4123,101 @@
       return Boolean(mpState.meta && mpState.meta.hostId === mpState.playerId);
     }
 
+    function isMySheetRegisteredInRoom() {
+      return Boolean(isOnlineMode() && mpState.playerId && mpState.players && mpState.players[mpState.playerId] && !mpState.players[mpState.playerId].unclaimed);
+    }
+
+    function isPlayerUnclaimed(pid, pdata = null) {
+      const p = pdata || (mpState.players && mpState.players[pid]);
+      return Boolean(p && p.unclaimed === true);
+    }
+
+    function isPlayerInParty(pid) {
+      if (!pid || !mpState.players || !mpState.players[pid]) return false;
+      if (mpState.players[pid].unclaimed === true) return false;
+      const meta = mpState.meta || {};
+      if (meta.partyManaged === true) {
+        return Boolean(meta.partyMembers && meta.partyMembers[pid]);
+      }
+      return true;
+    }
+
+    function getPartyPlayerEntries() {
+      return Object.entries(mpState.players || {}).filter(([pid, p]) => p && p.character && isPlayerInParty(pid));
+    }
+
+    function canDeletePlayerSlot(pid, pdata = null) {
+      if (!isOnlineMode() || !pid) return false;
+      const p = pdata || (mpState.players && mpState.players[pid]);
+      if (!p) return false;
+      if (pid === mpState.playerId && !p.unclaimed) return false;
+      if (isPlayerUnclaimed(pid, p)) return true;
+      if (!isPlayerInParty(pid)) return true;
+      if (isCurrentUserHost()) return true;
+      return false;
+    }
+
+    async function setPlayerInParty(pid, inParty, opts = {}) {
+      if (!isOnlineMode() || !pid) return;
+      const meta = mpState.meta || {};
+      const nextVal = Boolean(inParty);
+
+      if (meta.partyManaged !== true) {
+        // Migra sala legada preservando todos os jogadores atuais no grupo, ajustando apenas o alvo
+        const members = {};
+        for (const [k, p] of Object.entries(mpState.players || {})) {
+          if (p && p.character && !p.unclaimed) members[k] = true;
+        }
+        if (nextVal) members[pid] = true;
+        else delete members[pid];
+        await getRoomRef('meta').update(sanitizeForFirebase({
+          partyManaged: true,
+          partyMembers: Object.keys(members).length ? members : null,
+          updatedAt: Date.now()
+        }));
+        if (!mpState.meta) mpState.meta = {};
+        mpState.meta.partyManaged = true;
+        mpState.meta.partyMembers = Object.keys(members).length ? members : null;
+      } else {
+        await getRoomRef(`meta/partyMembers/${pid}`).set(nextVal ? true : null);
+        if (!mpState.meta.partyMembers) mpState.meta.partyMembers = {};
+        if (nextVal) mpState.meta.partyMembers[pid] = true;
+        else delete mpState.meta.partyMembers[pid];
+      }
+
+      if (!nextVal) {
+        await getRoomRef(`pendingActions/${pid}`).remove().catch(() => {});
+      }
+
+      renderPartyBar();
+      renderMpQueuePanel();
+      if (!opts.silent) {
+        const name = mpState.players?.[pid]?.character?.name || 'Personagem';
+        showToast(nextVal
+          ? `⚔ ${name} adicionado ao Grupo Ativo (agora considerado pelo Mestre IA)!`
+          : `🎒 ${name} movido para a Reserva (ignorado pelo Mestre IA).`
+        );
+      }
+      if (!opts.noModalRefresh) {
+        if (opts.returnModal === 'join') openRoomJoinCharacterModal();
+        else if (opts.returnModal === 'online') openMultiplayerModal();
+        else if (opts.returnModal === 'close') closeModal();
+      }
+    }
+
+    async function togglePlayerInParty(pid, returnModal = 'online') {
+      const cur = isPlayerInParty(pid);
+      await setPlayerInParty(pid, !cur, { returnModal });
+    }
+
     function isPlayerAfk(pid) {
       return Boolean(mpState.meta && mpState.meta.afkPlayers && mpState.meta.afkPlayers[pid]);
     }
 
     function getActivePlayerIds() {
-      const allIds = Object.keys(mpState.players || {});
-      const active = allIds.filter(pid => !isPlayerAfk(pid));
-      return active.length > 0 ? active : allIds;
+      const partyIds = getPartyPlayerEntries().map(([pid]) => pid);
+      const active = partyIds.filter(pid => !isPlayerAfk(pid));
+      return active.length > 0 ? active : partyIds;
     }
 
     function getCurrentActiveEffects() {
@@ -4530,7 +4896,7 @@
       }
       try {
         const partyList = isOnlineMode()
-          ? Object.values(mpState.players || {}).filter(p => p && p.character).map(p => ({
+          ? getPartyPlayerEntries().map(([, p]) => ({
               name: p.character.name,
               hp: p.character.hp,
               hpMax: p.character.hpMax,
@@ -4906,25 +5272,49 @@ ${transcript}`
       openMultiplayerModal();
     }
 
-    function confirmRemovePlayerFromRoom(pid, charName) {
-      if (!isOnlineMode() || !isCurrentUserHost()) return;
+    function confirmRemovePlayerFromRoom(pid, charName, returnModal = 'online') {
+      const pdata = mpState.players?.[pid];
+      if (!canDeletePlayerSlot(pid, pdata)) {
+        showToast('Apenas o Anfitrião pode apagar fichas ativas de outros jogadores. Fichas não assumidas ou na Reserva podem ser apagadas por qualquer membro.', true);
+        return;
+      }
+      const ch = pdata?.character || {};
+      const seenStr = formatRelativeSeen(getPlayerLastSeen(pid, pdata));
       const safePid = pid.replace(/'/g, "\\'");
+      const safeRet = (returnModal || 'online').replace(/'/g, "\\'");
+      const cancelFn = returnModal === 'join' ? 'openRoomJoinCharacterModal()' : 'openMultiplayerModal()';
       openModal(
-        '🗑 Remover Personagem da Sala',
-        `<p class="text-xs font-mono text-sepia-900">Deseja remover a ficha de <strong>${escapeHtml(charName)}</strong> desta sala online? A crônica e os demais aventureiros permanecem intactos.</p>`,
-        `<button type="button" onclick="openMultiplayerModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
-         <button type="button" onclick="executeRemovePlayerFromRoom('${safePid}')" class="btn-crimson px-3.5 py-1.5 rounded text-xs">🗑 Remover Ficha</button>`
+        '🗑 Apagar Ficha da Sala',
+        `<div class="space-y-2 text-xs font-mono text-sepia-900">
+           <p>Tem certeza que deseja <strong>apagar permanentemente</strong> a ficha abaixo desta sala online? A crônica e os demais personagens permanecem intactos.</p>
+           <div class="bg-parchment-50 border border-sepia-400 rounded p-2">
+             <strong class="text-crimson-800">${escapeHtml(charName || ch.name || 'Aventureiro')}</strong>
+             <div class="text-[10.5px] text-sepia-700">${escapeHtml(ch.race || '')} ${escapeHtml(getCharacterClassDisplay(ch))} • PV ${ch.hp ?? '?'}/${ch.hpMax ?? '?'} • Último acesso: ${seenStr}</div>
+           </div>
+         </div>`,
+        `<button type="button" onclick="${cancelFn}" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+         <button type="button" onclick="executeRemovePlayerFromRoom('${safePid}', '${safeRet}')" class="btn-crimson px-3.5 py-1.5 rounded text-xs">🗑 Apagar Ficha</button>`
       );
     }
 
-    async function executeRemovePlayerFromRoom(pid) {
-      if (!isOnlineMode() || !isCurrentUserHost()) return;
+    async function executeRemovePlayerFromRoom(pid, returnModal = 'online') {
+      const pdata = mpState.players?.[pid];
+      if (!canDeletePlayerSlot(pid, pdata)) {
+        showToast('Sem permissão para apagar esta ficha.', true);
+        return;
+      }
       await getRoomRef(`players/${pid}`).remove();
       await getRoomRef(`pendingActions/${pid}`).remove();
       await getRoomRef(`meta/afkPlayers/${pid}`).remove();
+      await getRoomRef(`meta/partyMembers/${pid}`).remove();
       await getRoomRef(`presence/${pid}`).remove();
-      showToast('Personagem removido da sala online.');
-      openMultiplayerModal();
+      if (mpState.players) delete mpState.players[pid];
+      if (mpState.meta?.partyMembers) delete mpState.meta.partyMembers[pid];
+      renderPartyBar();
+      renderMpQueuePanel();
+      showToast('🗑 Ficha apagada da sala online.');
+      if (returnModal === 'join') openRoomJoinCharacterModal();
+      else openMultiplayerModal();
     }
 
     function openHostDirectiveModal() {
@@ -4978,14 +5368,17 @@ ${transcript}`
       if (hasSheet) {
         await getRoomRef(`players/${mpState.playerId}`).remove();
         await getRoomRef(`pendingActions/${mpState.playerId}`).remove();
+        await getRoomRef(`meta/partyMembers/${mpState.playerId}`).remove();
         showToast('🎭 Agora você está apenas como Mestre (sem ocupar espaço de jogador).');
       } else {
         await getRoomRef(`players/${mpState.playerId}`).set(sanitizeForFirebase({
           uid: mpState.authUid,
           name: state.character.name || 'Aventureiro',
+          unclaimed: false,
           character: state.character
         }));
         await getRoomRef(`presence/${mpState.playerId}`).set(Date.now());
+        await setPlayerInParty(mpState.playerId, true, { silent: true, noModalRefresh: true });
         showToast(`⚔ Sua ficha (${state.character.name}) entrou na barra do grupo.`);
       }
       renderPartyBar();
@@ -4994,8 +5387,10 @@ ${transcript}`
     }
 
     function getRoomPlayerNamesList() {
-      return Object.values(mpState.players || {})
-        .map(p => p?.character?.name || p?.name)
+      const party = getPartyPlayerEntries();
+      const pool = party.length ? party : Object.entries(mpState.players || {});
+      return pool
+        .map(([, p]) => p?.character?.name || p?.name)
         .filter(Boolean);
     }
 
@@ -5403,7 +5798,7 @@ ${transcript}`
     async function populateMarchingOrderFromParty() {
       const exp = getPartyExploreData();
       const names = isOnlineMode()
-        ? Object.values(mpState.players || {}).map(p => p?.character?.name).filter(Boolean)
+        ? getPartyPlayerEntries().map(([, p]) => p?.character?.name).filter(Boolean)
         : [state.character.name || 'Aventureiro'];
       exp.marchingOrder = [...new Set(names)];
       await savePartyExploreData(exp);
@@ -13319,14 +13714,14 @@ Foque em detalhes concretos que um Mestre de RPG possa usar na narração (cicat
 
     function buildCharacterSummaryForDM() {
       if (isOnlineMode()) {
-        const entries = Object.entries(mpState.players || {}).filter(([, p]) => p && p.character);
+        const entries = getPartyPlayerEntries();
         if (entries.length > 0) {
           const activeEntries = entries.filter(([pid]) => !isPlayerAfk(pid));
           const balancePool = activeEntries.length > 0 ? activeEntries : entries;
           const levels = balancePool.map(([, p]) => getCharacterEffectiveLevel(p.character));
           const avgLevel = (levels.reduce((a, b) => a + b, 0) / levels.length).toFixed(1).replace(/\.0$/, '');
           const avgLine = `NÍVEL MÉDIO DO GRUPO ATIVO: ${avgLevel} (${balancePool.length} aventureiro${balancePool.length === 1 ? '' : 's'} ativo${balancePool.length === 1 ? '' : 's'} | níveis: ${levels.join(', ')})`;
-          return `GRUPO DE AVENTUREIROS ONLINE (AD&D 2E — PLAY-BY-POST, ${entries.length} MEMBROS | ${avgLine}):\n` +
+          return `GRUPO DE AVENTUREIROS ONLINE — SOMENTE MEMBROS DO GRUPO ATIVO (AD&D 2E — PLAY-BY-POST, ${entries.length} MEMBRO${entries.length === 1 ? '' : 'S'} | ${avgLine}):\n(Narre e considere EXCLUSIVAMENTE os personagens listados abaixo; ignore quaisquer fichas fora do grupo ativo.)\n` +
             entries.map(([pid, p], idx) => {
               const afkTag = isPlayerAfk(pid) ? ' [AUSENTE/AFK]' : '';
               return formatSingleCharBlock(p.character, `[Aventureiro ${idx + 1}${afkTag}] `);
@@ -15928,7 +16323,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         : `🗺 Nova Aventura — ${settingLabel}\nAbertura sorteada: ${seed.styleLabel}`;
 
       if (isOnlineMode()) {
-        const partyNames = Object.values(mpState.players || {}).map(p => p?.character?.name).filter(Boolean).join(', ') || c.name;
+        const partyNames = getPartyPlayerEntries().map(([, p]) => p?.character?.name).filter(Boolean).join(', ') || c.name;
         const mpOpeningPrompt = fullPrompt.replace(
           'Inicie uma nova aventura solo de AD&D 2ª Edição',
           `Inicie uma nova aventura multiplayer em grupo (Play-by-Post) de AD&D 2ª Edição para o grupo (${partyNames})`

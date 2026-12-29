@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Grimório 2E" />
-  <title>Grimório do Mestre v13 — AD&amp;D 2ª Edição (Solo &amp; Online PbP)</title>
+  <title>Grimório do Mestre v14 — AD&amp;D 2ª Edição (Solo &amp; Online PbP)</title>
 
   <!-- Google Fonts: Cinzel (Títulos Clássicos 90s), EB Garamond (Leitura Narrativa), IBM Plex Mono (Dados/Tabelas) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1040,6 +1040,18 @@
 
           <!-- ABA 4: DOSSIÊ, HANDOUTS & MEMÓRIA -->
           <div id="sheet-tab-notes" class="hidden space-y-3">
+            <div>
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <h3 class="text-[11px] font-display font-bold text-crimson-800 uppercase tracking-wider">✒ Descrição &amp; Histórico</h3>
+                <button type="button" id="btnGenCharDescAI" onclick="requestGenerateCharDescriptionAI()" class="text-[10px] font-mono btn-tsrblue px-2 py-0.5 rounded shrink-0" title="Gerar aparência, personalidade e histórico coerentes com a ficha usando sua chave da API Gemini">✨ Gerar com IA</button>
+              </div>
+              <textarea id="charDescription" rows="4" maxlength="900" placeholder="Aparência física, cicatrizes, vestes, personalidade, trejeitos ou breve passado (o Mestre IA consulta este campo para adaptar a narração quando relevante)..." class="input-parchment w-full rounded p-2 text-xs leading-relaxed"></textarea>
+              <div class="flex items-center justify-between text-[9.5px] font-mono text-sepia-600 mt-0.5">
+                <span>Consultado pelo Mestre IA na narração</span>
+                <span id="charDescCounter">0/900</span>
+              </div>
+            </div>
+
             <div>
               <div class="flex items-center justify-between mb-1.5">
                 <h3 class="text-[11px] font-display font-bold text-crimson-800 uppercase tracking-wider">Handouts &amp; Pergaminhos</h3>
@@ -2451,6 +2463,11 @@
             <div><div class="text-[9px] text-sepia-600">SAB</div><div class="font-bold">${a.SAB || 10}</div></div>
             <div><div class="text-[9px] text-sepia-600">CAR</div><div class="font-bold">${a.CAR || 10}</div></div>
           </div>
+          ${c.description && c.description.trim() ? `
+          <div class="bg-parchment-50 border border-sepia-300 rounded p-2 space-y-0.5">
+            <div class="text-[10px] font-display font-bold text-crimson-800 uppercase">✒ Descrição &amp; Histórico</div>
+            <div class="narrative-text text-sm text-sepia-900 whitespace-pre-wrap leading-snug">${escapeHtml(c.description.trim())}</div>
+          </div>` : ''}
           <div class="space-y-1 bg-parchment-50 border border-sepia-300 rounded p-2">
             <div><strong>Armas:</strong> ${escapeHtml(wpns)}</div>
             <div><strong>Magias prontas:</strong> ${escapeHtml(spells)}</div>
@@ -6013,6 +6030,7 @@ ${transcript}`
         spells: [],
         coins: { pl: 0, po: 45, pe: 0, pp: 18, pc: 12 },
         inventory: 'Cota de Malha (CA 5), Escudo Médio (-1 CA), Mochila, 6 Tochas, Pederneira, Corda de Cânhamo (15m), Arpéu, Odre de Água, Rações de Ferro (7 dias), Capa de Lã, 1 Poção de Cura Extra (2d4+2).',
+        description: '',
         companions: '',
         clues: ''
       };
@@ -6144,6 +6162,7 @@ ${transcript}`
         spells: [],
         coins: { pl: 0, po: 30 + Math.floor(Math.random() * 50), pe: 0, pp: 15, pc: 20 },
         inventory: tpl.inventory,
+        description: '',
         companions: '',
         clues: ''
       };
@@ -9067,23 +9086,27 @@ ${transcript}`
       return rollObj;
     }
 
-    function executeThiefRoll(skillKey, sitMod = 0, sendToKeeperFlag = false) {
+    function executeThiefRoll(skillKey, sitMod = 0, sendToKeeperFlag = false, reason = '', extraNote = '') {
       const meta = THIEF_SKILL_LABELS.find(t => t.key === skillKey) || { name: skillKey };
       const basePct = state.character.thiefSkills[skillKey] || 0;
-      const target = Math.max(1, Math.min(99, basePct + (parseInt(sitMod, 10) || 0)));
+      const modNum = parseInt(sitMod, 10) || 0;
+      const target = Math.max(1, Math.min(99, basePct + modNum));
       const d100 = rollDie(100);
       const isSuccess = d100 <= target;
       const outcome = isSuccess ? 'SUCESSO' : 'FALHA';
+      const labelTxt = reason ? `${meta.name} — ${reason}` : meta.name;
+      const modTxt = modNum ? ` (Base ${basePct}% ${fmtSign(modNum)}%)` : '';
+      const noteTxt = extraNote ? ` ${extraNote}` : '';
 
       const rollObj = {
         id: Date.now(),
         kind: 'thief',
-        label: `Ladrão: ${meta.name}`,
+        label: `Ladrão: ${labelTxt}`,
         d100,
         target,
         isSuccess,
         outcome,
-        summaryText: `[HABILIDADE DE LADRÃO] ${meta.name} — 1d100[${d100}] vs ${target}% → ${outcome}.`,
+        summaryText: `[HABILIDADE DE LADRÃO] ${labelTxt} — 1d100[${d100}] vs ${target}%${modTxt} → ${outcome}.${noteTxt}`,
         sentToKeeper: sendToKeeperFlag
       };
 
@@ -13131,6 +13154,127 @@ ${sampleText}`
       return res.text;
     }
 
+    function formatThiefSkillsSummaryForDM(c) {
+      if (!c || !c.thiefSkills) return '';
+      const hasThief = characterHasClass(c, 'Ladrão', true);
+      const hasBard = characterHasClass(c, 'Bardo', true);
+      const hasRanger = characterHasClass(c, 'Ranger', true);
+      if (!hasThief && !hasBard && !hasRanger && !c.thiefSkillsManual) return '';
+      const parts = [];
+      for (const t of THIEF_SKILL_LABELS) {
+        const val = parseInt(c.thiefSkills[t.key], 10) || 0;
+        if (val > 0) parts.push(`${t.name} ${val}%`);
+      }
+      if (!parts.length) return '';
+      const armData = ADND2E_ARMOR_DATA[c.armor || 'none'] || ADND2E_ARMOR_DATA.none;
+      const armWarn = (hasThief && !armData.thiefAllowed) ? ` [⚠️ ${armData.name} restringe habilidades de Ladrão]` : '';
+      return parts.join(', ') + armWarn;
+    }
+
+    function updateCharDescCounterUI() {
+      const ta = document.getElementById('charDescription');
+      const cnt = document.getElementById('charDescCounter');
+      if (ta && cnt) cnt.textContent = `${(ta.value || '').length}/900`;
+    }
+
+    function requestGenerateCharDescriptionAI() {
+      if (!getActiveApiKey()) {
+        showToast('Configure sua chave da API Gemini em 🔑 API IA para gerar com IA (ou preencha manualmente).', true);
+        return;
+      }
+      const existing = (state.character.description || document.getElementById('charDescription')?.value || '').trim();
+      if (existing) {
+        openModal(
+          '✨ Gerar Descrição do Personagem com IA',
+          `<p class="text-xs font-mono text-sepia-900">Já existe uma descrição preenchida para <strong>${escapeHtml(state.character.name || 'seu personagem')}</strong>. O que você prefere fazer?</p>
+           <div class="bg-parchment-50 border border-sepia-400 rounded p-2 text-[11px] font-narrative italic text-sepia-800 max-h-32 overflow-y-auto">${escapeHtml(existing)}</div>`,
+          `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+           <button type="button" onclick="closeModal();generateCharDescriptionWithAI('refine')" class="btn-tsrblue px-3 py-1.5 rounded text-xs">✨ Refinar / Expandir</button>
+           <button type="button" onclick="closeModal();generateCharDescriptionWithAI('replace')" class="btn-crimson px-3.5 py-1.5 rounded text-xs">↻ Substituir Tudo</button>`
+        );
+      } else {
+        generateCharDescriptionWithAI('create');
+      }
+    }
+
+    async function generateCharDescriptionWithAI(mode = 'create') {
+      if (!getActiveApiKey()) {
+        showToast('Configure sua chave da API Gemini em 🔑 API IA primeiro.', true);
+        return;
+      }
+      const btn = document.getElementById('btnGenCharDescAI');
+      const prevLabel = btn ? btn.textContent : '✨ Gerar com IA';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Gerando...';
+      }
+
+      try {
+        const c = state.character;
+        const a = c.attributes || {};
+        const armName = (ADND2E_ARMOR_DATA[c.armor || 'none'] || ADND2E_ARMOR_DATA.none).name;
+        const shdName = (c.shield && c.shield !== 'none') ? (ADND2E_SHIELD_DATA[c.shield]?.name || c.shield) : 'Sem Escudo';
+        const wpns = (c.weapons || []).slice(0, 4).map(w => w.name).join(', ') || 'Desarmado';
+        const profs = (c.proficiencies || []).slice(0, 6).map(p => p.name).join(', ') || 'Nenhuma';
+        const extras = [
+          c.specialistSchool ? `Escola de Magia: ${c.specialistSchool}` : '',
+          c.favoredEnemy ? `Inimigo Predileto: ${c.favoredEnemy}` : '',
+          c.deity ? `Divindade: ${c.deity}` : '',
+          c.magicGearNote ? `Itens marcantes: ${c.magicGearNote}` : '',
+          state.activeSetting ? `Cenário da campanha: ${state.activeSetting}` : ''
+        ].filter(Boolean).join('\n');
+
+        const existing = (c.description || '').trim();
+        const modeInstruction = mode === 'refine' && existing
+          ? `Refine e expanda o rascunho atual do jogador preservando TODAS as ideias dele, deixando o texto mais evocativo e coeso:\nRASCUNHO ATUAL: "${existing}"`
+          : 'Crie do zero uma descrição física, traços de personalidade/trejeitos e um breve gancho de passado coerentes com a ficha abaixo.';
+
+        const prompt = `Você é um auxiliar de criação de personagem de AD&D 2ª Edição (estilo fantasia medieval clássica dos anos 90).
+Escreva em Português do Brasil (PT-BR), em 1 ou 2 parágrafos curtos (máximo 620 caracteres no total), SEM títulos, SEM marcadores, SEM aspas e SEM markdown.
+${modeInstruction}
+
+FICHA DO PERSONAGEM:
+- Nome: ${c.name || 'Aventureiro'}
+- Gênero: ${getCharacterGenderLabel(c)} (${getCharacterPronounGuidance(c)}) | Idade: ${c.age || 24} anos
+- Raça & Classe: ${c.race} ${getCharacterClassDisplay(c)} | Tendência: ${c.alignment}
+- Atributos: FOR ${a.FOR}${a.FOR === 18 && c.strExc ? '/' + c.strExc : ''}, DES ${a.DES}, CON ${a.CON}, INT ${a.INT}, SAB ${a.SAB}, CAR ${a.CAR}
+- Equipamento visível: ${armName}, ${shdName} | Armas: ${wpns}
+- Perícias: ${profs}
+${extras}
+
+Foque em detalhes concretos que um Mestre de RPG possa usar na narração (cicatriz, olhar, vestes, postura, mania ou origem).`;
+
+        const text = await callGeminiWithBackoff({
+          generationConfig: { temperature: 0.78, maxOutputTokens: 340 },
+          contents: [{ parts: [{ text: prompt }] }]
+        }, null, null, 2);
+
+        const cleaned = String(text || '')
+          .replace(/^```[\s\S]*?\n|```$/g, '')
+          .replace(/^["'“”]+|["'“”]+$/g, '')
+          .replace(/\*\*/g, '')
+          .trim()
+          .slice(0, 900);
+
+        if (!cleaned) throw new Error('A IA retornou uma resposta vazia.');
+
+        state.character.description = cleaned;
+        const ta = document.getElementById('charDescription');
+        if (ta) ta.value = cleaned;
+        updateCharDescCounterUI();
+        saveState();
+        showToast('✨ Descrição do personagem gerada e salva na ficha!');
+      } catch (err) {
+        console.error(err);
+        showToast(`Não foi possível gerar a descrição: ${err.message}`, true);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = prevLabel;
+        }
+      }
+    }
+
     function formatSingleCharBlock(c, prefixLabel = '') {
       const a = c.attributes || { FOR: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 };
       const saves = c.saves || { PPDM: 15, BCV: 16, PP: 15, SD: 17, MAG: 17 };
@@ -13160,12 +13304,15 @@ ${sampleText}`
         c.languages ? `Idiomas: ${c.languages}` : '',
         henchStr ? `Aliados/Seguidores: ${henchStr}` : ''
       ].filter(Boolean).join(' | ');
+      const thiefStr = formatThiefSkillsSummaryForDM(c);
+      const descClean = (c.description || '').trim().replace(/\s+/g, ' ').slice(0, 650);
       return `${prefixLabel}- Nome: ${c.name} | Gênero: ${genderLabel} (${pronounHint}) | Idade: ${c.age || 24} anos
-  Raça & Classe: ${c.race} ${clsDisplay} (${c.alignment}) | XP: ${getCharacterTotalXpDisplay(c)}${dualNote}${extraLore ? `\n  ${extraLore}` : ''}
+  Raça & Classe: ${c.race} ${clsDisplay} (${c.alignment}) | XP: ${getCharacterTotalXpDisplay(c)}${dualNote}${extraLore ? `\n  ${extraLore}` : ''}${descClean ? `\n  Descrição & Personalidade: ${descClean}` : ''}
   Combate: PV ${c.hp}/${c.hpMax} | CA ${c.ac} (${armName}, ${shdName}) | TAC0 ${c.thac0} | MV ${c.move}
   Atributos: FOR ${strDisplay}, DES ${a.DES}, CON ${a.CON}, INT ${a.INT}, SAB ${a.SAB}, CAR ${a.CAR}
   Jogadas de Proteção: PPDM ${saves.PPDM}, BCV ${saves.BCV}, PP ${saves.PP}, SD ${saves.SD}, MAG ${saves.MAG}
-  Perícias: ${profs || 'Nenhuma'} | Armas: ${wpns || 'Desarmado'}
+  Perícias: ${profs || 'Nenhuma'}${thiefStr ? `\n  Habilidades de Ladrão/Furtividade (%): ${thiefStr}` : ''}
+  Armas: ${wpns || 'Desarmado'}
   Magias Disponíveis: ${memSpells || 'Nenhuma'} | Condições: ${conds || 'Nenhuma'}
   Moedas: ${coins.pl} PL, ${coins.po} PO, ${coins.pe} PE, ${coins.pp} PP, ${coins.pc} PC | Equip: ${(c.inventory || 'Padrão').slice(0, 220)}`;
     }
@@ -13212,13 +13359,15 @@ ${sampleText}`
         c.languages ? `Idiomas: ${c.languages}` : '',
         soloHenchStr ? `Aliados/Seguidores: ${soloHenchStr}` : ''
       ].filter(Boolean).join(' | ');
+      const soloThiefStr = formatThiefSkillsSummaryForDM(c);
+      const soloDescClean = (c.description || '').trim().replace(/\s+/g, ' ').slice(0, 650);
       return `PERSONAGEM SOLO ATUAL (AD&D 2E — 1 AVENTUREIRO | NÍVEL DE REFERÊNCIA: ${getCharacterEffectiveLevel(c)}):
 - Nome: ${c.name} | Gênero: ${getCharacterGenderLabel(c)} (${getCharacterPronounGuidance(c)}) | Idade: ${c.age || 24} anos
-- Raça & Classe: ${c.race} ${getCharacterClassDisplay(c)} (${c.alignment}) | XP: ${getCharacterTotalXpDisplay(c)}${soloDualNote}${soloExtraLore ? `\n- ${soloExtraLore}` : ''}
+- Raça & Classe: ${c.race} ${getCharacterClassDisplay(c)} (${c.alignment}) | XP: ${getCharacterTotalXpDisplay(c)}${soloDualNote}${soloExtraLore ? `\n- ${soloExtraLore}` : ''}${soloDescClean ? `\n- Descrição & Personalidade: ${soloDescClean}` : ''}
 - Combate: PV ${c.hp}/${c.hpMax} | CA ${c.ac} (${armNameSolo}, ${shdNameSolo}) | TAC0 ${c.thac0} | MV ${c.move}
 - Atributos: FOR ${strDisplay}, DES ${a.DES}, CON ${a.CON}, INT ${a.INT}, SAB ${a.SAB}, CAR ${a.CAR}
 - Jogadas de Proteção: PPDM ${c.saves.PPDM}, BCV ${c.saves.BCV}, PP ${c.saves.PP}, SD ${c.saves.SD}, MAG ${c.saves.MAG}
-- Perícias Não-Bélicas: ${profs || 'Nenhuma'}
+- Perícias Não-Bélicas: ${profs || 'Nenhuma'}${soloThiefStr ? `\n- Habilidades de Ladrão/Furtividade (%): ${soloThiefStr}` : ''}
 - Armas: ${wpns || 'Desarmado'}
 - Magias Memorizadas Disponíveis: ${memSpells || 'Nenhuma'}
 - Condições: ${conds || 'Nenhuma'}
@@ -13260,15 +13409,27 @@ DIRETRIZES DE NARRAÇÃO, TOM E REGRAS:
        [COMBATE: Rodada 1 | Inimigos: Goblin A (CA 6), Goblin B (CA 6)]
      * O aplicativo sorteia AUTOMATICAMENTE a iniciativa de grupo (1d10 Você vs 1d10 Inimigos) e exibe ao jogador o menu tático de 4 opções (Ataque com Arma, Conjurar Magia, Fuga, Outro: descreva).
      * NUNCA peça ao jogador para rolar iniciativa ([INICIATIVA:...]), NÃO peça rolagem de surpresa e NÃO liste manualmente as armas/magias em texto quando usar [COMBATE:...].
-     * Fora de combate (armadilhas, escalada, furtividade, negociação arriscada), quando o jogador declarar uma ação incerta, pare ANTES do desfecho e emita [PROTECAO:...] ou [TESTE:...].
+     * AÇÕES FORA DE COMBATE (PERÍCIAS, HABILIDADES DE LADRÃO/RANGER E ATRIBUTOS): Sempre analise a intenção declarada pelo jogador fora de combate. Se a ação tiver risco de falha, oposição ou consequência real, NÃO resolva automaticamente — pare ANTES do desfecho, narre a tentativa em andamento e emita no final da resposta a tag [TESTE: Nome Exato | Mod: 0 | Motivo: Descrição curta] (ou [PROTECAO:...] para perigos súbitos/armadilhas/venenos). Escolha SEMPRE o teste mais adequado de AD&D 2E:
+       • Aproximar-se sem barulho / andar sorrateiramente / esgueirar-se → [TESTE: Mover-se em Silêncio | Mod: 0 | Motivo: ...]
+       • Esconder-se / ocultar-se / camuflar-se nas sombras → [TESTE: Esconder-se nas Sombras | Mod: 0 | Motivo: ...]
+       • Destrancar porta, cadeado ou baú → [TESTE: Abrir Fechaduras | Mod: 0 | Motivo: ...]
+       • Procurar ou desarmar armadilhas mecânicas → [TESTE: Achar/Desarmar Armadilhas | Mod: 0 | Motivo: ...]
+       • Escutar atrás de portas ou perceber ruídos distantes → [TESTE: Ouvir Ruídos | Mod: 0 | Motivo: ...]
+       • Escalar muros, fachadas ou penhascos → [TESTE: Escalar Paredes | Mod: 0 | Motivo: ...]
+       • Decifrar escritos desconhecidos / idiomas antigos → [TESTE: Ler Línguas | Mod: 0 | Motivo: ...]
+       • Furtar objeto ou bolsa sem ser notado → [TESTE: Furtar Bolsos | Mod: 0 | Motivo: ...]
+       • Perícias Não-Bélicas presentes na ficha (ex.: Rastreamento, Herbalismo, Equitação, Sobrevivência, Conhecimento Arcano, Religião, Etiqueta) → use o NOME EXATO da perícia da ficha.
+       • Outras ações incertas sem perícia específica → use o Atributo apropriado (Força, Destreza, Constituição, Inteligência, Sabedoria ou Carisma).
+       (Só peça testes quando houver risco real; ações triviais acontecem normalmente.)
    - FASE C (Resolução Pós-Ação / Pós-Rolagem):
+     * [TESTE AD&D 2E], [HABILIDADE DE LADRÃO] ou [JOGADA DE PROTEÇÃO]: Quando o jogador enviar o resultado de um teste solicitado (mesmo sem nenhum texto extra digitado), NARRE IMEDIATAMENTE o sucesso ou a falha da ação original que motivou o teste e suas consequências na cena — nunca peça para o jogador redescrever a ação.
      * [ATAQUE + DANO AD&D 2E]: O ataque e o dano JÁ VÊM ROLADOS JUNTOS. Se o ataque acertou a CA do alvo, APLIQUE O DANO IMEDIATAMENTE e narre o impacto (nunca peça uma segunda rolagem só para dano!).
      * ATAQUES DOS INIMIGOS (REGRA RÍGIDA AD&D 2E): Os inimigos atacam usando THAC0 contra a CA da ficha do personagem — NUNCA peça para o jogador "rolar CA" e NUNCA peça Jogada de Proteção ([PROTECAO:...]) para esquivar de flechas, espadas, adagas, garras ou ataques físicos comuns! Só emita [PROTECAO: PPDM | ...] DEPOIS de um ataque acertar se o golpe tiver veneno, paralisia ou efeito mágico real. Sempre que um inimigo acertar, escreva o dano numérico exato em PV (ex.: "causando 4 de dano"). Se a mensagem do jogador trouxer [ROLAGENS DO SISTEMA] ou [CONTRA-ATAQUES PRÉ-ROLADOS], siga ESTRITAMENTE aqueles acertos, erros e danos sem inventar ataques extras.
      * CONTROLE DE RODADA & FIM DE COMBATE: Respeite rigorosamente as notas [CONTROLE DE RODADA] e [TURNO DOS INIMIGOS]. Quando os inimigos agirem primeiro na Rodada N, narre apenas o turno deles e devolva a vez ao jogador na mesma Rodada N. Quando todos os inimigos forem derrotados, se renderem ou fugirem do combate, NÃO emita [COMBATE:...] (e NUNCA mate um inimigo em fuga pelo personagem sem o jogador declarar que o perseguiu/atacou).
      * [CONJURAÇÃO AD&D 2E]: Respeite RIGOROSAMENTE o Nível de Conjurador, o Tempo de Conjuração (FV) e os parâmetros oficiais da magia enviados na mensagem (alcance, duração, área, JP, RM, dano/HD rolados). Regra de Interrupção 2E: se o conjurador sofrer dano antes de completar a magia na mesma rodada, a magia é interrompida e consumida! Se uma magia não tiver parâmetros anexados ou for conjurada por inimigo, chame consultar_magia_adnd2e.
      * [FUGA AD&D 2E]: Compare o MV informado do personagem com o MV dos inimigos (Recuo Tático = metade do MV sem ataque livre; Disparada = MV total sujeito a 1 ataque livre pelas costas sem escudo/DES).
    - NUNCA fale pelo personagem do jogador, nunca invente diálogos dele e nunca decida ações futuras por ele.
-   - GÊNERO, PRONOMES E IDENTIDADE: Trate RIGOROSAMENTE cada personagem pelo gênero e pronomes especificados na ficha (Masculino, Feminino ou o gênero/pronomes informados em "Outro") em toda a narração, títulos de classe e diálogos de NPCs. Respeite também a idade e as regras de Multiclasse/Classe Dupla (em Classe Dupla, se a classe original ainda estiver inativa, não permita usar seus poderes sem aviso da penalidade de XP do AD&D 2E).
+   - GÊNERO, PRONOMES, DESCRIÇÃO E IDENTIDADE: Trate RIGOROSAMENTE cada personagem pelo gênero e pronomes especificados na ficha (Masculino, Feminino ou o gênero/pronomes informados em "Outro") em toda a narração, títulos de classe e diálogos de NPCs. Consulte também o campo "Descrição & Personalidade" da ficha de cada personagem para adaptar naturalmente a narração, reações de NPCs, cicatrizes, vestes, porte ou ganchos de origem quando for relevante à cena (sem forçar menções artificiais a cada turno). Respeite a idade e as regras de Multiclasse/Classe Dupla (em Classe Dupla, se a classe original ainda estiver inativa, não permita usar seus poderes sem aviso da penalidade de XP do AD&D 2E).
 3. Mecânicas AD&D 2E e Tags de Botões (coloque no FINAL da resposta):
    - Combate (início e continuação de rodadas — ativa iniciativa automática e menu de 4 opções):
      [COMBATE: Rodada 1 | Inimigos: Nome1 (CA 6), Nome2 (CA 5)]
@@ -13342,6 +13503,28 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       return `Sua narrativa anterior foi cortada abruptamente logo após: "${tail}". Continue exatamente de onde parou, sem repetir frases anteriores. Se a última palavra ficou cortada, comece repetindo apenas essa palavra completa. Finalize a cena e feche qualquer bloco [/HANDOUT] ou tag pendente.${recitationHint}`;
     }
 
+    function buildGeminiHistoryContents(messagesArr, maxMsgs = 14) {
+      const merged = [];
+      for (const m of (messagesArr || [])) {
+        let role = null;
+        let text = '';
+        if (m.role === 'user' || m.role === 'model') {
+          role = m.role;
+          text = String(m.text || '').trim();
+        } else if (m.role === 'roll' && m.roll && m.roll.sentToKeeper && m.roll.summaryText) {
+          role = 'user';
+          text = String(m.roll.summaryText).trim();
+        }
+        if (!role || !text) continue;
+        if (merged.length && merged[merged.length - 1].role === role) {
+          merged[merged.length - 1].parts[0].text += `\n\n${text}`;
+        } else {
+          merged.push({ role, parts: [{ text }] });
+        }
+      }
+      return merged.slice(-maxMsgs);
+    }
+
     async function sendToKeeper(userText, isAutoRoll = false, displayText = null) {
       if (!userText.trim()) return;
       if (isOnlineMode()) {
@@ -13370,18 +13553,22 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         const searchQuery = `${userText} ${recentContext} ${memorySnippet}`;
         const chunks = retrieveRelevantGrimoireChunks(searchQuery, state.currentChapter, ctxLim.maxChunks, ctxLim.maxChars);
 
-        const historyContents = state.messages
-          .filter(m => m.role === 'user' || m.role === 'model')
-          .slice(-ctxLim.maxMsgs)
-          .map(m => ({
-            role: m.role === 'user' ? 'user' : 'model',
-            parts: [{ text: m.text }]
-          }));
+        const historyContents = buildGeminiHistoryContents(state.messages, ctxLim.maxMsgs);
+        const lastHist = historyContents.length ? historyContents[historyContents.length - 1] : null;
+        const alreadyEndedWithUserText = Boolean(lastHist && lastHist.role === 'user' && lastHist.parts[0].text.endsWith(userText.trim()));
 
         if (isAutoRoll) {
-          historyContents.push({ role: 'user', parts: [{ text: promptToModel }] });
-        } else if (combatDirective && historyContents.length) {
-          historyContents[historyContents.length - 1] = { role: 'user', parts: [{ text: promptToModel }] };
+          if (alreadyEndedWithUserText) {
+            if (combatDirective) lastHist.parts[0].text += combatDirective;
+          } else if (lastHist && lastHist.role === 'user') {
+            lastHist.parts[0].text += `\n\n${promptToModel}`;
+          } else {
+            historyContents.push({ role: 'user', parts: [{ text: promptToModel }] });
+          }
+        } else if (combatDirective && lastHist && lastHist.role === 'user') {
+          lastHist.parts[0].text = alreadyEndedWithUserText
+            ? lastHist.parts[0].text + combatDirective
+            : promptToModel;
         }
 
         const systemPrompt = buildSystemPrompt(chunks);
@@ -13883,6 +14070,9 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       }
       const wtInp = document.getElementById('charWeight');
       if (wtInp) wtInp.value = parseInt(c.carriedWeight, 10) || 0;
+      const descEl = document.getElementById('charDescription');
+      if (descEl && document.activeElement !== descEl) descEl.value = c.description || '';
+      updateCharDescCounterUI();
       document.getElementById('charCompanions').value = c.companions || '';
       document.getElementById('charClues').value = c.clues || '';
       document.getElementById('campaignMemory').value = state.campaignMemory;
@@ -14600,6 +14790,20 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         }
       }
 
+      // Rede de segurança: se a IA pediu um teste de perícia/habilidade de ladrão/atributo em texto corrido sem [TESTE:...], cria botão clicável
+      if (!actions.some(a => a.type === 'TESTE') && !combatTag) {
+        const testAsk = cleanText.match(/(?:fa[çc]a|role|realize|efetue|jogue)\s+(?:um\s+)?(?:teste|rolagem)\s+(?:de\s+|da\s+per[íi]cia\s+|da\s+habilidade\s+)?([A-Za-zÀ-ÿ0-9/\- ]{3,45}?)(?=[.!?,;\n]|\s+(?:com\s+mod|para\s+|contra\s+|$))/i);
+        if (testAsk && !/jogada\s+de\s+prote|prote[çc][ãa]o|salvaguarda|iniciativa|surpresa|ataque|dano|moral/i.test(testAsk[1])) {
+          const rawSkill = testAsk[1].replace(/\s+/g, ' ').trim();
+          const tailWindow = cleanText.slice(testAsk.index, testAsk.index + 160);
+          const modM = tailWindow.match(/mod(?:ificador)?\s*(?:de\s*)?([+-]?\d+)/i);
+          const mod = modM ? (parseInt(modM[1], 10) || 0) : 0;
+          if (rawSkill.length >= 3) {
+            actions.push({ type: 'TESTE', name: rawSkill, mod, reason: 'Solicitado pelo Mestre', alvo: '' });
+          }
+        }
+      }
+
       return { cleanText: cleanText.trim(), actions, handouts, combatTag, secrets };
     }
 
@@ -14611,28 +14815,139 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       executeAttackRoll(w.name, w.bonus, w.type, mod, ca, w, true);
     }
 
-    function triggerDMTest(name, mod, reason) {
-      const norm = normalizeText(name);
-      // 1. Verifica Habilidade de Ladrão
-      const thief = THIEF_SKILL_LABELS.find(t => normalizeText(t.name).includes(norm) || norm.includes(normalizeText(t.name)));
-      if (thief) return executeThiefRoll(thief.key, mod, true);
+    const THIEF_SKILL_SYNONYMS = {
+      moveSilently:  ['mover-se em silencio', 'mover em silencio', 'mover silenciosamente', 'silencio', 'sorrateir', 'esgueir', 'furtiv', 'passos silenciosos', 'move silently', 'stealth'],
+      hideShadows:   ['esconder-se nas sombras', 'esconder nas sombras', 'esconder', 'ocultar', 'sombras', 'camufla', 'hide in shadows'],
+      openLocks:     ['abrir fechadura', 'fechadura', 'destrancar', 'destravar', 'arrombar fechadura', 'tranca', 'gazua', 'open locks', 'lockpick'],
+      findTraps:     ['achar/desarmar armadilha', 'achar armadilha', 'desarmar armadilha', 'encontrar armadilha', 'procurar armadilha', 'armadilha', 'find traps', 'remove traps'],
+      detectNoise:   ['ouvir ruido', 'escutar', 'ouvir', 'detect noise', 'hear noise', 'percepcao auditiva'],
+      climbWalls:    ['escalar parede', 'escalar', 'escalada', 'subir muro', 'climb walls'],
+      pickPockets:   ['furtar bolso', 'bater carteira', 'punga', 'roubar bolso', 'prestidigitacao', 'pick pockets', 'sleight'],
+      readLanguages: ['ler lingua', 'decifrar idioma', 'decifrar lingua', 'decifrar texto', 'read languages']
+    };
 
-      // 2. Verifica Perícia Não-Bélica
-      const prof = state.character.proficiencies.find(p => normalizeText(p.name).includes(norm) || norm.includes(normalizeText(p.name)));
-      if (prof) {
-        const base = (state.character.attributes[prof.attr] || 10) + (parseInt(prof.mod, 10) || 0);
-        return executeRollUnderTest(reason ? `${prof.name} — ${reason}` : prof.name, base, mod, true);
+    const THIEF_FALLBACK_ATTR = {
+      moveSilently: 'DES',
+      hideShadows: 'DES',
+      openLocks: 'DES',
+      pickPockets: 'DES',
+      climbWalls: 'FOR',
+      findTraps: 'SAB',
+      detectNoise: 'SAB',
+      readLanguages: 'INT'
+    };
+
+    const ATTRIBUTE_SYNONYMS = {
+      FOR: ['for', 'forca', 'atletismo', 'empurrar', 'levantar', 'arrombar', 'strength', 'str'],
+      DES: ['des', 'destreza', 'agilidade', 'acrobacia', 'equilibrio', 'reflexo', 'dexterity', 'dex'],
+      CON: ['con', 'constituicao', 'vigor', 'resistencia fisica', 'folego', 'constitution'],
+      INT: ['int', 'inteligencia', 'investigacao', 'conhecimento', 'erudicao', 'arcano', 'memoria', 'intelligence'],
+      SAB: ['sab', 'sabedoria', 'percepcao', 'intuicao', 'observar', 'notar', 'sentidos', 'wisdom', 'wis'],
+      CAR: ['car', 'carisma', 'persuasao', 'diplomacia', 'intimidacao', 'blefe', 'enganacao', 'negociacao', 'charisma', 'cha']
+    };
+
+    function characterCanUseThiefSkill(c, skillKey) {
+      if (!c) return false;
+      const val = parseInt(c.thiefSkills?.[skillKey], 10) || 0;
+      if (c.thiefSkillsManual && val > 0) return true;
+      if (characterHasClass(c, 'Ladrão', true)) return true;
+      if (characterHasClass(c, 'Bardo', true) && ['pickPockets', 'detectNoise', 'climbWalls', 'readLanguages'].includes(skillKey)) return val > 0;
+      if (characterHasClass(c, 'Ranger', true) && ['moveSilently', 'hideShadows'].includes(skillKey)) return val > 0;
+      return false;
+    }
+
+    function resolveDMTestPlan(name, mod = 0, reason = '', c = state.character) {
+      const norm = normalizeText(name);
+      const modNum = parseInt(mod, 10) || 0;
+
+      // 1. Verifica Perícia Não-Bélica exata da ficha primeiro se o nome casar exatamente
+      const exactProf = (c.proficiencies || []).find(p => normalizeText(p.name) === norm);
+      if (exactProf) {
+        const base = (c.attributes[exactProf.attr] || 10) + (parseInt(exactProf.mod, 10) || 0);
+        const target = Math.max(1, Math.min(20, base + modNum));
+        return { kind: 'prof', prof: exactProf, base, target, badge: `Alvo ≤${target}` };
       }
 
-      // 3. Verifica Atributo
+      // 2. Verifica Habilidade de Ladrão / Furtividade (nome oficial ou sinônimo)
+      let thief = THIEF_SKILL_LABELS.find(t => normalizeText(t.name).includes(norm) || norm.includes(normalizeText(t.name)));
+      if (!thief) {
+        for (const [k, syns] of Object.entries(THIEF_SKILL_SYNONYMS)) {
+          if (syns.some(s => norm.includes(s) || (s.includes(norm) && norm.length >= 4))) {
+            thief = THIEF_SKILL_LABELS.find(t => t.key === k);
+            break;
+          }
+        }
+      }
+      if (thief) {
+        if (characterCanUseThiefSkill(c, thief.key)) {
+          const basePct = parseInt(c.thiefSkills?.[thief.key], 10) || 0;
+          const target = Math.max(1, Math.min(99, basePct + modNum));
+          const armData = ADND2E_ARMOR_DATA[c.armor || 'none'] || ADND2E_ARMOR_DATA.none;
+          const armorRestricted = (characterHasClass(c, 'Ladrão', true) || characterHasClass(c, 'Ranger', true)) && !armData.thiefAllowed;
+          return { kind: 'thief', thief, target, armorRestricted, armorName: armData.name, badge: `${target}%` };
+        }
+        // Personagem sem a classe de Ladrão/Ranger/Bardo para esta habilidade → converte para o Atributo 2E equivalente
+        const attrKey = THIEF_FALLBACK_ATTR[thief.key] || 'DES';
+        const attrLabel = ATTRIBUTE_LABELS[attrKey] || 'Destreza';
+        const base = c.attributes?.[attrKey] || 10;
+        const target = Math.max(1, Math.min(20, base + modNum));
+        return {
+          kind: 'attr_fallback',
+          attrKey,
+          attrLabel,
+          displayLabel: `${thief.name} (${attrLabel})`,
+          base,
+          target,
+          badge: `${attrKey} ≤${target}`
+        };
+      }
+
+      // 3. Verifica Perícia Não-Bélica parcial na ficha
+      const prof = (c.proficiencies || []).find(p => normalizeText(p.name).includes(norm) || (norm.length >= 4 && norm.includes(normalizeText(p.name))));
+      if (prof) {
+        const base = (c.attributes[prof.attr] || 10) + (parseInt(prof.mod, 10) || 0);
+        const target = Math.max(1, Math.min(20, base + modNum));
+        return { kind: 'prof', prof, base, target, badge: `Alvo ≤${target}` };
+      }
+
+      // 4. Verifica Atributo (nome oficial ou sinônimo)
       for (const [k, label] of Object.entries(ATTRIBUTE_LABELS)) {
-        if (norm === k.toLowerCase() || normalizeText(label).includes(norm)) {
-          return executeRollUnderTest(reason ? `${label} — ${reason}` : label, state.character.attributes[k], mod, true);
+        const syns = ATTRIBUTE_SYNONYMS[k] || [];
+        if (norm === k.toLowerCase() || normalizeText(label).includes(norm) || syns.some(s => norm === s || (s.length >= 4 && norm.includes(s)))) {
+          const base = c.attributes?.[k] || 10;
+          const target = Math.max(1, Math.min(20, base + modNum));
+          return { kind: 'attr', attrKey: k, attrLabel: label, base, target, badge: `${k} ≤${target}` };
         }
       }
 
-      // Fallback: Teste de Sabedoria/Inteligência
-      return executeRollUnderTest(reason ? `${name} — ${reason}` : name, state.character.attributes.SAB || 10, mod, true);
+      // 5. Fallback genérico em Sabedoria
+      const sabBase = c.attributes?.SAB || 10;
+      const target = Math.max(1, Math.min(20, sabBase + modNum));
+      return { kind: 'fallback', base: sabBase, target, badge: `SAB ≤${target}` };
+    }
+
+    function triggerDMTest(name, mod, reason) {
+      const plan = resolveDMTestPlan(name, mod, reason, state.character);
+      if (plan.kind === 'thief') {
+        let extraNote = '';
+        if (plan.armorRestricted) {
+          showToast(`⚠️ Aviso 2E: ${plan.armorName} restringe habilidades furtivas de Ladrão/Ranger.`, true);
+          extraNote = `[Nota 2E: personagem vestindo ${plan.armorName}, que restringe habilidades de Ladrão]`;
+        }
+        return executeThiefRoll(plan.thief.key, mod, true, reason, extraNote);
+      }
+      if (plan.kind === 'prof') {
+        return executeRollUnderTest(reason ? `${plan.prof.name} — ${reason}` : plan.prof.name, plan.base, mod, true);
+      }
+      if (plan.kind === 'attr_fallback') {
+        const lbl = reason ? `${plan.displayLabel} — ${reason}` : plan.displayLabel;
+        return executeRollUnderTest(lbl, plan.base, mod, true);
+      }
+      if (plan.kind === 'attr') {
+        const lbl = reason ? `${plan.attrLabel} (${name}) — ${reason}` : (normalizeText(name) === normalizeText(plan.attrLabel) ? plan.attrLabel : `${plan.attrLabel} (${name})`);
+        return executeRollUnderTest(lbl, plan.base, mod, true);
+      }
+      return executeRollUnderTest(reason ? `${name} — ${reason}` : name, plan.base, mod, true);
     }
 
     function appendChatMessage(role, text, meta = {}) {
@@ -14845,8 +15160,10 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
             if (act.type === 'TESTE') {
               const safeName = act.name.replace(/'/g, "\\'");
               const safeReason = (act.reason || '').replace(/'/g, "\\'");
+              const planPrev = resolveDMTestPlan(act.name, act.mod, act.reason, state.character);
+              const badgeTxt = planPrev?.badge ? planPrev.badge : '';
               return `<button onclick="triggerDMTest('${safeName}', ${act.mod}, '${safeReason}')" class="w-full sm:w-auto text-left btn-bronze text-xs font-mono px-3 py-2 rounded shadow-sm">
-                <div class="font-bold">${alvoTag}🎲 Teste: ${escapeHtml(act.name)}${act.mod ? ` (Mod ${fmtSign(act.mod)})` : ''}</div>
+                <div class="font-bold">${alvoTag}🎲 Teste: ${escapeHtml(act.name)}${badgeTxt ? ` (${escapeHtml(badgeTxt)}${act.mod ? ` • Mod ${fmtSign(act.mod)}` : ''})` : (act.mod ? ` (Mod ${fmtSign(act.mod)})` : '')}</div>
                 ${act.reason ? `<div class="text-[10px] text-sepia-700 font-narrative">${escapeHtml(act.reason)}</div>` : ''}
               </button>`;
             }
@@ -16776,6 +17093,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
 
       document.getElementById('charAbilities').addEventListener('input', e => { state.character.abilities = e.target.value; saveState(); });
       document.getElementById('charInventory').addEventListener('input', e => { state.character.inventory = e.target.value; saveState(); });
+      document.getElementById('charDescription')?.addEventListener('input', e => { state.character.description = e.target.value; updateCharDescCounterUI(); saveState(); });
       document.getElementById('charCompanions').addEventListener('input', e => { state.character.companions = e.target.value; saveState(); });
       document.getElementById('charClues').addEventListener('input', e => { state.character.clues = e.target.value; saveState(); });
       document.getElementById('campaignMemory').addEventListener('input', e => { state.campaignMemory = e.target.value; saveState(); scheduleSyncMetaToFirebase(); });

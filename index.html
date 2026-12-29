@@ -741,12 +741,13 @@
           </div>
         </div>
 
-        <!-- Abas Internas da Ficha -->
-        <div class="grid grid-cols-4 border-b border-sepia-400 bg-parchment-300/70 text-[11px] font-display font-bold">
-          <button data-sheet-tab="stats" class="sheet-tab-btn py-2 text-crimson-800 border-b-2 border-crimson-700 bg-parchment-100">Atributos</button>
-          <button data-sheet-tab="skills" class="sheet-tab-btn py-2 text-sepia-700 border-b-2 border-transparent hover:text-sepia-900">Perícias</button>
-          <button data-sheet-tab="gear" class="sheet-tab-btn py-2 text-sepia-700 border-b-2 border-transparent hover:text-sepia-900">Armas</button>
-          <button data-sheet-tab="notes" class="sheet-tab-btn py-2 text-sepia-700 border-b-2 border-transparent hover:text-sepia-900">Dossiê</button>
+        <!-- Abas Internas da Ficha (5 Abas: Equipamento e Magias separados) -->
+        <div class="grid grid-cols-5 border-b border-sepia-400 bg-parchment-300/70 text-[10px] sm:text-[11px] font-display font-bold">
+          <button data-sheet-tab="stats" class="sheet-tab-btn py-2 px-0.5 text-crimson-800 border-b-2 border-crimson-700 bg-parchment-100 truncate">Atributos</button>
+          <button data-sheet-tab="skills" class="sheet-tab-btn py-2 px-0.5 text-sepia-700 border-b-2 border-transparent hover:text-sepia-900 truncate">Perícias</button>
+          <button data-sheet-tab="gear" class="sheet-tab-btn py-2 px-0.5 text-sepia-700 border-b-2 border-transparent hover:text-sepia-900 truncate" title="Equipamento: Armaduras, Armas, Tesouro, Munição e Mochila">Equip.</button>
+          <button data-sheet-tab="spells" class="sheet-tab-btn py-2 px-0.5 text-sepia-700 border-b-2 border-transparent hover:text-sepia-900 truncate" title="Grimório Vanciano e Magias">Magias</button>
+          <button data-sheet-tab="notes" class="sheet-tab-btn py-2 px-0.5 text-sepia-700 border-b-2 border-transparent hover:text-sepia-900 truncate">Dossiê</button>
         </div>
 
         <!-- Conteúdo Rolável da Ficha -->
@@ -786,6 +787,11 @@
                 </div>
               </div>
             </div>
+
+            <!-- Ação Universal de Descanso (visível para todas as classes) -->
+            <button type="button" onclick="openRestModal()" class="w-full btn-tsrblue py-1.5 px-2.5 rounded text-[11px] font-mono flex items-center justify-center gap-1.5 shadow-sm" title="Descanso AD&D 2E: recupera PV naturais (+1/+3 por dia), habilidades diárias e magias memorizadas">
+              <span>🌙 Descansar &amp; Recuperar PV</span>
+            </button>
 
             <!-- 6 Atributos AD&D 2E com Modificadores Oficiais -->
             <div>
@@ -866,12 +872,22 @@
             </div>
 
             <!-- Idiomas Conhecidos (1 + bônus de INT) -->
-            <div class="bg-parchment-50 border border-sepia-400/80 rounded p-2 space-y-1 font-mono">
+            <div class="bg-parchment-50 border border-sepia-400/80 rounded p-2 space-y-1.5 font-mono">
               <div class="flex items-center justify-between gap-2">
                 <h3 class="text-[10.5px] font-display font-bold text-crimson-800 uppercase tracking-wider">🗣 Idiomas Conhecidos</h3>
-                <span id="langsSlotsBadge" class="text-[9.5px] bg-parchment-200 border border-sepia-400 text-sepia-800 px-1.5 py-0.5 rounded">1/3</span>
+                <span id="langsSlotsBadge" class="text-[9.5px] bg-parchment-200 border border-sepia-400 text-sepia-800 px-1.5 py-0.5 rounded" title="Idiomas conhecidos / limite oficial (1 + bônus de INT)">1/3</span>
               </div>
-              <input id="charLanguages" type="text" placeholder="Ex: Comum, Élfico, Anão, Dracônico..." class="input-parchment w-full rounded px-2 py-1 text-xs" />
+              <div id="charLanguagesChips" class="flex flex-wrap gap-1"></div>
+              <div class="flex gap-1">
+                <select id="langPickerSelect" onchange="handleLanguagePickerChange(this.value)" class="input-parchment flex-1 min-w-0 rounded px-1.5 py-1 text-[11px]" title="Escolha um idioma comum de AD&D 2E ou selecione Outro para digitar">
+                  <option value="">+ Escolher idioma AD&amp;D 2E...</option>
+                </select>
+              </div>
+              <div id="langCustomWrap" class="hidden flex gap-1">
+                <input id="langCustomInput" type="text" placeholder="Especifique o idioma (ex: Solâmnico, Anuireano)..." class="input-parchment flex-1 min-w-0 rounded px-2 py-1 text-xs" />
+                <button type="button" onclick="addCustomLanguageFromInput()" class="btn-crimson px-2.5 py-1 rounded text-[11px] shrink-0">+ Add</button>
+              </div>
+              <input id="charLanguages" type="hidden" value="Comum" />
             </div>
 
             <!-- Habilidades Raciais, de Classe & Perícias com Armas -->
@@ -962,12 +978,12 @@
                 <input id="wpnName" type="text" list="adnd2eWeaponSuggestions" placeholder="Nome (digite ou escolha da lista 2E, ex: Espada Longa)" class="input-parchment w-full rounded px-2 py-1 text-xs" />
                 <datalist id="adnd2eWeaponSuggestions"></datalist>
                 <div class="grid grid-cols-12 gap-1.5">
-                  <select id="wpnType" class="col-span-6 input-parchment rounded px-1.5 py-1 text-xs">
+                  <select id="wpnType" onchange="syncWeaponFormAmmoRow('wpn')" class="col-span-6 input-parchment rounded px-1.5 py-1 text-xs">
                     <option value="melee">Corpo (FOR)</option>
                     <option value="ranged">Distância (DES)</option>
                   </select>
-                  <input id="wpnBonus" type="number" min="-3" max="5" value="0" placeholder="Acerto" class="col-span-3 input-parchment rounded px-1 py-1 text-xs text-center" title="Bônus no Acerto (Mágico/Esp.)" />
-                  <input id="wpnDmgBonus" type="number" min="-3" max="5" value="0" placeholder="Dano+" class="col-span-3 input-parchment rounded px-1 py-1 text-xs text-center" title="Bônus no Dano (ex.: +1 mágico ou +2 Esp.)" />
+                  <input id="wpnBonus" type="number" min="-3" max="5" value="0" placeholder="Acerto" class="col-span-3 input-parchment rounded px-1 py-1 text-xs text-center" title="Bônus Mágico no Acerto (não precisa somar Especialização aqui)" />
+                  <input id="wpnDmgBonus" type="number" min="-3" max="5" value="0" placeholder="Dano+" class="col-span-3 input-parchment rounded px-1 py-1 text-xs text-center" title="Bônus Mágico no Dano (não precisa somar Especialização aqui)" />
                 </div>
                 <div class="grid grid-cols-4 gap-1.5">
                   <input id="wpnDmgSM" type="text" value="1d8" placeholder="Dano P/M" class="input-parchment rounded px-1.5 py-1 text-xs" title="Dano vs Pequeno/Médio" />
@@ -975,53 +991,34 @@
                   <input id="wpnRof" type="text" value="1" placeholder="#AT" class="input-parchment rounded px-1.5 py-1 text-xs text-center" title="Ataques por Rodada (ex: 1, 3/2, 2)" />
                   <input id="wpnSpeed" type="number" min="1" max="15" value="5" placeholder="FV" class="input-parchment rounded px-1.5 py-1 text-xs text-center" title="Fator de Velocidade" />
                 </div>
-                <div class="flex items-center justify-between gap-2">
-                  <label class="flex items-center gap-1.5 text-[11px] text-sepia-800 cursor-pointer" title="Desmarque se o personagem não for proficiente (-2/-3/-5 no acerto)">
-                    <input id="wpnProficient" type="checkbox" checked class="accent-red-800" />
-                    <span>Proficiente</span>
-                  </label>
+                <div id="wpnAmmoRow" class="hidden grid grid-cols-12 gap-1.5 items-center">
+                  <select id="wpnAmmoType" onchange="syncWeaponFormAmmoRow('wpn')" class="col-span-8 input-parchment rounded px-1.5 py-1 text-[11px]" title="Tipo de munição consumida a cada disparo">
+                    <option value="auto">🎯 Munição: Automática (pelo nome)</option>
+                    <option value="arrows">🏹 Flechas (Arcos)</option>
+                    <option value="bolts">🎯 Virotes (Bestas)</option>
+                    <option value="bullets">🪨 Pedras / Balotes (Fundas)</option>
+                    <option value="self">🗡 Arremesso (qtd. própria)</option>
+                    <option value="none">Sem munição</option>
+                  </select>
+                  <input id="wpnAmmoQty" type="number" min="0" max="99" value="6" placeholder="Qtd" class="hidden col-span-4 input-parchment rounded px-1.5 py-1 text-xs text-center font-bold" title="Quantidade de unidades arremessáveis (ex: 6 dardos)" />
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <label class="flex items-center gap-1 text-[11px] text-sepia-800 cursor-pointer" title="Desmarque se o personagem não for proficiente (-2/-3/-5 no acerto)">
+                      <input id="wpnProficient" type="checkbox" checked onchange="syncWeaponSpecCheckbox('wpn')" class="accent-red-800" />
+                      <span>Proficiente</span>
+                    </label>
+                    <label class="flex items-center gap-1 text-[11px] text-crimson-800 font-semibold cursor-pointer" title="Especialização em Arma (PHB 2E — Guerreiro): aplica +1 acerto, +2 dano e melhora #AT automaticamente">
+                      <input id="wpnSpecialized" type="checkbox" onchange="syncWeaponSpecCheckbox('wpn')" class="accent-red-800" />
+                      <span>⭐ Especializado</span>
+                    </label>
+                  </div>
                   <button id="btnSaveWeapon" class="btn-crimson text-xs px-3 py-1 rounded">Adicionar</button>
                 </div>
+                <div id="wpnSpecHint" class="hidden text-[9.5px] text-amber-900 bg-amber-100/80 border border-amber-700/40 rounded px-1.5 py-0.5 leading-snug"></div>
               </div>
 
               <div id="weaponsList" class="space-y-1.5"></div>
-            </div>
-
-            <!-- Grimório de Magias Vanciano (AD&D 2E) -->
-            <div class="border border-tsrblue-700/40 rounded bg-tsrblue-100/40 p-2.5 space-y-2">
-              <div class="flex items-center justify-between gap-1 flex-wrap">
-                <h3 class="text-[11px] font-display font-bold text-tsrblue-800 uppercase tracking-wider">✨ Grimório Vanciano</h3>
-                <div class="flex items-center gap-1 font-mono">
-                  <button type="button" onclick="openSpellCatalogModal('memorize')" class="text-[10px] btn-bronze px-1.5 py-0.5 rounded font-bold" title="Abrir lista completa de Magias AD&D 2E (1º–9º círculo) filtrável por tradição e círculo">
-                    📋 Lista
-                  </button>
-                  <button type="button" onclick="openSpellbookModal()" class="text-[10px] btn-bronze px-1.5 py-0.5 rounded" title="Gerenciar Magias Conhecidas (Grimório), auto-preencher magias arcanas e rolar % de Aprender Pergaminho (INT)">
-                    📖 Grimório
-                  </button>
-                  <button type="button" onclick="restAndMemorize()" class="text-[10px] btn-tsrblue px-1.5 py-0.5 rounded" title="Restaura magias memorizadas e recupera PV de descanso">
-                    🌙 Descansar
-                  </button>
-                </div>
-              </div>
-              <!-- Círculos de Magia 1º ao 9º (separa Arcano / Divino automaticamente em Multiclasse) -->
-              <div id="spellSlotsSplitInfo" class="hidden text-[9.5px] font-mono text-tsrblue-800 bg-parchment-50/80 border border-tsrblue-700/30 rounded px-2 py-1 space-y-0.5"></div>
-              <div id="spellSlotsGrid" class="grid grid-cols-9 gap-1 text-center font-mono"></div>
-              <!-- Adicionar Magia Memorizada -->
-              <div class="flex gap-1 font-mono">
-                <select id="newSpellCircle" class="input-parchment rounded px-1 py-1 text-[11px] w-12">
-                  <option value="1">1º</option><option value="2">2º</option><option value="3">3º</option>
-                  <option value="4">4º</option><option value="5">5º</option><option value="6">6º</option>
-                  <option value="7">7º</option><option value="8">8º</option><option value="9">9º</option>
-                </select>
-                <select id="newSpellTradition" class="hidden input-parchment rounded px-1 py-1 text-[10px] w-16" title="Tradição da magia">
-                  <option value="Arcana">Arc.</option>
-                  <option value="Divina">Div.</option>
-                </select>
-                <input id="newSpellName" type="text" list="adnd2eSpellSuggestions" placeholder="Magia 2E (ex: Mísseis Mágicos)" class="input-parchment flex-1 min-w-0 rounded px-2 py-1 text-xs" />
-                <datalist id="adnd2eSpellSuggestions"></datalist>
-                <button id="btnAddSpell" class="btn-tsrblue px-2.5 py-1 rounded text-xs shrink-0">+</button>
-              </div>
-              <div id="spellsList" class="space-y-1"></div>
             </div>
 
             <!-- Tesouro (Moedas) -->
@@ -1059,7 +1056,47 @@
             </div>
           </div>
 
-          <!-- ABA 4: DOSSIÊ, HANDOUTS & MEMÓRIA -->
+          <!-- ABA 4: MAGIAS (GRIMÓRIO VANCIANO AD&D 2E) -->
+          <div id="sheet-tab-spells" class="hidden space-y-3">
+            <div id="nonCasterSpellsBanner" class="hidden bg-parchment-50 border border-sepia-400 rounded p-2.5 text-[11px] font-mono text-sepia-700 leading-relaxed">
+              Esta classe não possui conjuração de magias no nível atual. Você ainda pode registrar magias recebidas por itens mágicos ou pergaminhos abaixo.
+            </div>
+            <!-- Grimório de Magias Vanciano (AD&D 2E) -->
+            <div class="border border-tsrblue-700/40 rounded bg-tsrblue-100/40 p-2.5 space-y-2">
+              <div class="flex items-center justify-between gap-1 flex-wrap">
+                <h3 class="text-[11px] font-display font-bold text-tsrblue-800 uppercase tracking-wider">✨ Grimório Vanciano</h3>
+                <div class="flex items-center gap-1 font-mono">
+                  <button type="button" onclick="openSpellCatalogModal('memorize')" class="text-[10px] btn-bronze px-1.5 py-0.5 rounded font-bold" title="Abrir lista completa de Magias AD&D 2E (1º–9º círculo) filtrável por tradição e círculo">
+                    📋 Lista
+                  </button>
+                  <button type="button" onclick="openSpellbookModal()" class="text-[10px] btn-bronze px-1.5 py-0.5 rounded" title="Gerenciar Magias Conhecidas (Grimório), auto-preencher magias arcanas e rolar % de Aprender Pergaminho (INT)">
+                    📖 Grimório
+                  </button>
+                </div>
+              </div>
+              <!-- Círculos de Magia 1º ao 9º (separa Arcano / Divino automaticamente em Multiclasse) -->
+              <div id="spellSlotsSplitInfo" class="hidden text-[9.5px] font-mono text-tsrblue-800 bg-parchment-50/80 border border-tsrblue-700/30 rounded px-2 py-1 space-y-0.5"></div>
+              <div id="spellSlotsGrid" class="grid grid-cols-9 gap-1 text-center font-mono"></div>
+              <!-- Adicionar Magia Memorizada -->
+              <div class="flex gap-1 font-mono">
+                <select id="newSpellCircle" class="input-parchment rounded px-1 py-1 text-[11px] w-12">
+                  <option value="1">1º</option><option value="2">2º</option><option value="3">3º</option>
+                  <option value="4">4º</option><option value="5">5º</option><option value="6">6º</option>
+                  <option value="7">7º</option><option value="8">8º</option><option value="9">9º</option>
+                </select>
+                <select id="newSpellTradition" class="hidden input-parchment rounded px-1 py-1 text-[10px] w-16" title="Tradição da magia">
+                  <option value="Arcana">Arc.</option>
+                  <option value="Divina">Div.</option>
+                </select>
+                <input id="newSpellName" type="text" list="adnd2eSpellSuggestions" placeholder="Magia 2E (ex: Mísseis Mágicos)" class="input-parchment flex-1 min-w-0 rounded px-2 py-1 text-xs" />
+                <datalist id="adnd2eSpellSuggestions"></datalist>
+                <button id="btnAddSpell" class="btn-tsrblue px-2.5 py-1 rounded text-xs shrink-0">+</button>
+              </div>
+              <div id="spellsList" class="space-y-1"></div>
+            </div>
+          </div>
+
+          <!-- ABA 5: DOSSIÊ, HANDOUTS & MEMÓRIA -->
           <div id="sheet-tab-notes" class="hidden space-y-3">
             <div>
               <div class="flex items-center justify-between gap-1 mb-1">
@@ -1131,6 +1168,12 @@
             </span>
             <button type="button" onclick="openPartyExploreModal()" class="text-[10px] bg-amber-100 hover:bg-amber-200/70 border border-amber-700/45 text-amber-900 px-1.5 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Ordem de Marcha, Fontes de Luz e Relógio de Exploração">
               🔦 <span class="hidden sm:inline">Marcha</span>
+            </button>
+            <button type="button" id="maturityActiveBadge" onclick="openMaturityPickerModal()" class="hidden text-[10px] bg-parchment-50 hover:bg-parchment-300 border border-sepia-500 text-sepia-900 px-1.5 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Tom / Maturidade ativa da campanha — clique para alterar">
+              ⚔ Padrão
+            </button>
+            <button type="button" onclick="openRestModal()" class="text-[10px] bg-tsrblue-100 hover:bg-tsrblue-200/70 border border-tsrblue-700/45 text-tsrblue-800 px-1.5 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Descanso AD&D 2E (PV, habilidades diárias e magias)">
+              🌙 <span class="hidden sm:inline">Descanso</span>
             </button>
             <button type="button" onclick="openPartyLootModal()" class="text-[10px] bg-parchment-50 hover:bg-parchment-300 border border-sepia-500 text-sepia-900 px-1.5 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Baú & Tesouro Compartilhado do Grupo">
               💰 <span class="hidden sm:inline">Baú</span>
@@ -2008,6 +2051,7 @@
       pinnedMonsters: [],
       autoSyncSheet: true,
       activeSetting: '',
+      campaignMaturity: 'padrao',
       agentsConfig: {
         scribeEnabled: true,
         scribeSmartSkip: true,
@@ -2800,6 +2844,7 @@
           campaignMemory: state.campaignMemory || '',
           currentChapter: state.currentChapter || '',
           activeSetting: state.activeSetting || '',
+          campaignMaturity: state.campaignMaturity || 'padrao',
           updatedAt: Date.now()
         })).catch(err => console.warn('Sync meta err:', err));
       }, 450);
@@ -2829,6 +2874,7 @@
             campaignMemory: state.campaignMemory,
             currentChapter: state.currentChapter,
             activeSetting: state.activeSetting,
+            campaignMaturity: state.campaignMaturity || 'padrao',
             activeEffects: state.activeEffects || [],
             combatTracker: state.combatTracker || { active: false, round: 0, enemies: [] }
           });
@@ -2850,6 +2896,7 @@
             hostId: mpState.playerId,
             triggerMode: options.triggerMode || 'B',
             activeSetting: state.activeSetting || '',
+            campaignMaturity: state.campaignMaturity || 'padrao',
             currentChapter: state.currentChapter || '',
             campaignMemory: options.importCurrent ? (state.campaignMemory || '') : '',
             partyManaged: true,
@@ -2924,6 +2971,10 @@
         attachRoomListener(roomRef.child('meta'), 'value', (s) => {
           mpState.meta = s.val() || {};
           if (typeof mpState.meta.activeSetting === 'string') state.activeSetting = mpState.meta.activeSetting;
+          if (typeof mpState.meta.campaignMaturity === 'string' && CAMPAIGN_MATURITY_PROFILES[mpState.meta.campaignMaturity]) {
+            state.campaignMaturity = mpState.meta.campaignMaturity;
+            updateMaturityBadgeUI();
+          }
           if (typeof mpState.meta.currentChapter === 'string') {
             state.currentChapter = mpState.meta.currentChapter;
             const inp = document.getElementById('currentChapterInput');
@@ -3312,6 +3363,7 @@
         state.campaignMemory = mpState.soloSnapshot.campaignMemory || '';
         state.currentChapter = mpState.soloSnapshot.currentChapter || '';
         state.activeSetting = mpState.soloSnapshot.activeSetting || '';
+        state.campaignMaturity = mpState.soloSnapshot.campaignMaturity || 'padrao';
         state.activeEffects = mpState.soloSnapshot.activeEffects || [];
         state.combatTracker = mpState.soloSnapshot.combatTracker || { active: false, round: 0, enemies: [] };
         mpState.soloSnapshot = null;
@@ -6512,6 +6564,10 @@ ${transcript}`
           pickPockets: 15, openLocks: 10, findTraps: 5, moveSilently: 10,
           hideShadows: 5, detectNoise: 15, climbWalls: 60, readLanguages: 0
         },
+        thiefSkillPoints: {
+          pickPockets: 0, openLocks: 0, findTraps: 0, moveSilently: 0,
+          hideShadows: 0, detectNoise: 0, climbWalls: 0, readLanguages: 0
+        },
         abilities: 'Especialização em Espada Longa (+1 acerto, +2 dano, 3/2 ataques por rodada).\nPerícias com Armas: Espada Longa (Esp.), Arco Longo, Adaga, Lança.',
         armor: 'chain',
         armorMagicBonus: 0,
@@ -6534,9 +6590,9 @@ ${transcript}`
         spellbook: [],
         henchmen: [],
         weapons: [
-          { name: 'Espada Longa (Esp.)', type: 'melee', bonus: 1, dmgBonus: 0, dmgSM: '1d8+2', dmgL: '1d12+2', speed: 5, rof: '3/2', proficient: true },
-          { name: 'Arco Longo', type: 'ranged', bonus: 0, dmgBonus: 0, dmgSM: '1d6', dmgL: '1d6', speed: 7, rof: '2', proficient: true },
-          { name: 'Adaga', type: 'melee', bonus: 0, dmgBonus: 0, dmgSM: '1d4', dmgL: '1d3', speed: 2, rof: '1', proficient: true }
+          { name: 'Espada Longa', type: 'melee', bonus: 0, dmgBonus: 0, dmgSM: '1d8', dmgL: '1d12', speed: 5, rof: '1', proficient: true, specialized: true, ammoType: 'none', ammoQty: 0 },
+          { name: 'Arco Longo', type: 'ranged', bonus: 0, dmgBonus: 0, dmgSM: '1d6', dmgL: '1d6', speed: 7, rof: '2', proficient: true, specialized: false, ammoType: 'arrows', ammoQty: 0 },
+          { name: 'Adaga', type: 'melee', bonus: 0, dmgBonus: 0, dmgSM: '1d4', dmgL: '1d3', speed: 2, rof: '1', proficient: true, specialized: false, ammoType: 'none', ammoQty: 0 }
         ],
         spellSlots: [0, 0, 0, 0, 0, 0, 0, 0, 0],
         spellSlotsArcane: [0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -6574,8 +6630,8 @@ ${transcript}`
           race: 'Humano', classMode: 'single', classes: [{ name: 'Guerreiro', level: 2, xp: 2200 }],
           alignment: 'LB', ac: 4,
           weapons: [
-            { name: 'Espada Longa', type: 'melee', bonus: 1, dmgSM: '1d8+2', dmgL: '1d12+2', speed: 5, rof: '3/2' },
-            { name: 'Besta Leve', type: 'ranged', bonus: 0, dmgSM: '1d4', dmgL: '1d4', speed: 7, rof: '1' }
+            { name: 'Espada Longa', type: 'melee', bonus: 0, dmgBonus: 0, dmgSM: '1d8', dmgL: '1d12', speed: 5, rof: '1', proficient: true, specialized: true, ammoType: 'none' },
+            { name: 'Besta Leve', type: 'ranged', bonus: 0, dmgBonus: 0, dmgSM: '1d4', dmgL: '1d4', speed: 7, rof: '1', proficient: true, specialized: false, ammoType: 'bolts' }
           ],
           inventory: 'Cota de Malha, Escudo Médio, Mochila, 5 Tochas, Corda 15m, Rações (7 dias).'
         },
@@ -6709,7 +6765,19 @@ ${transcript}`
       tempChar.saves = computeCombinedSaves(tempChar);
       tempChar.spellSlots = computeCombinedSpellSlots(tempChar);
       tempChar.spells = buildDefaultSpellsForChar(tempChar);
+      const rLangGen = ADND2E_RACE_DATA[tpl.race]?.racialLang;
+      tempChar.languages = rLangGen ? `Comum, ${rLangGen}` : 'Comum';
       tempChar.proficiencies = buildDefaultProfsForChar(tempChar);
+      const hasBow = tempChar.weapons.some(w => inferWeaponAmmoType(w.name, w.type) === 'arrows');
+      const hasCrossbow = tempChar.weapons.some(w => inferWeaponAmmoType(w.name, w.type) === 'bolts');
+      const hasSling = tempChar.weapons.some(w => inferWeaponAmmoType(w.name, w.type) === 'bullets');
+      tempChar.consumables = {
+        arrows: hasBow ? 20 : 0,
+        bolts: hasCrossbow ? 20 : 0,
+        bullets: hasSling ? 20 : 0,
+        torches: 6, oil: 2, rations: 7
+      };
+      tempChar.thiefSkillPoints = buildDefaultThiefPointsForChar(tempChar);
       tempChar.thiefSkills = computeCombinedThiefSkills(tempChar);
       const syncedMax = ensureHpRollsValid(tempChar, true);
       tempChar.hpMax = syncedMax;
@@ -7109,10 +7177,14 @@ ${transcript}`
       return { wpnSlots, nwpSlots };
     }
 
-    function computeOfficialThiefSkills(race, charClass, level, dexScore) {
-      const base = { pickPockets: 15, openLocks: 10, findTraps: 5, moveSilently: 10, hideShadows: 5, detectNoise: 15, climbWalls: 60, readLanguages: 0 };
-      const raceData = ADND2E_RACE_DATA[race] || ADND2E_RACE_DATA['Humano'];
-      const rMods = raceData.thiefMods || {};
+    const THIEF_BASE_SCORES = {
+      pickPockets: 15, openLocks: 10, findTraps: 5, moveSilently: 10,
+      hideShadows: 5, detectNoise: 15, climbWalls: 60, readLanguages: 0
+    };
+    const BARD_ACTIVE_THIEF_KEYS = ['pickPockets', 'detectNoise', 'climbWalls', 'readLanguages'];
+    const RANGER_ACTIVE_THIEF_KEYS = ['moveSilently', 'hideShadows'];
+
+    function getThiefDexMods(dexScore) {
       const dex = Math.max(3, Math.min(19, parseInt(dexScore, 10) || 10));
       const dexTable = {
         9:  { pickPockets: -15, openLocks: -10, findTraps: -10, moveSilently: -20, hideShadows: -10 },
@@ -7124,29 +7196,168 @@ ${transcript}`
         18: { pickPockets: 10, openLocks: 15, findTraps: 5, moveSilently: 10, hideShadows: 10 },
         19: { pickPockets: 15, openLocks: 20, findTraps: 10, moveSilently: 15, hideShadows: 15 }
       };
-      const dMods = dex <= 9 ? dexTable[9] : (dexTable[dex] || {});
+      return dex <= 9 ? dexTable[9] : (dexTable[dex] || {});
+    }
 
-      const lvl = Math.max(1, Math.min(20, parseInt(level, 10) || 1));
+    function getThiefPointPoolInfo(c = state.character) {
+      const entries = getActiveClassEntries(c, true);
+      const thiefEntry = entries.find(cl => cl.name === 'Ladrão');
+      const bardEntry = entries.find(cl => cl.name === 'Bardo');
+      const rangerEntry = entries.find(cl => cl.name === 'Ranger');
+      if (thiefEntry) {
+        const lvl = Math.max(1, Math.min(20, parseInt(thiefEntry.level, 10) || 1));
+        return {
+          mode: 'thief',
+          className: 'Ladrão',
+          level: lvl,
+          totalPool: 60 + (lvl - 1) * 30,
+          maxPerSkill: 30 + (lvl - 1) * 15,
+          activeKeys: Object.keys(THIEF_BASE_SCORES)
+        };
+      }
+      if (bardEntry) {
+        const lvl = Math.max(1, Math.min(20, parseInt(bardEntry.level, 10) || 1));
+        return {
+          mode: 'bard',
+          className: 'Bardo',
+          level: lvl,
+          totalPool: 20 + (lvl - 1) * 15,
+          maxPerSkill: 20 + (lvl - 1) * 15,
+          activeKeys: [...BARD_ACTIVE_THIEF_KEYS]
+        };
+      }
+      if (rangerEntry) {
+        const lvl = Math.max(1, Math.min(20, parseInt(rangerEntry.level, 10) || 1));
+        return {
+          mode: 'ranger',
+          className: 'Ranger',
+          level: lvl,
+          totalPool: 0,
+          maxPerSkill: 0,
+          activeKeys: [...RANGER_ACTIVE_THIEF_KEYS]
+        };
+      }
+      return {
+        mode: 'other',
+        className: c.charClass || 'Aventureiro',
+        level: Math.max(1, parseInt(c.level, 10) || 1),
+        totalPool: 0,
+        maxPerSkill: 0,
+        activeKeys: Object.keys(THIEF_BASE_SCORES)
+      };
+    }
+
+    function getThiefSkillModifiersBreakdown(c = state.character) {
+      const pool = getThiefPointPoolInfo(c);
+      const raceData = ADND2E_RACE_DATA[c.race] || ADND2E_RACE_DATA['Humano'];
+      const rMods = raceData.thiefMods || {};
+      const dMods = getThiefDexMods(c.attributes?.DES);
+      const armData = ADND2E_ARMOR_DATA[c.armor || 'none'] || ADND2E_ARMOR_DATA.none;
+      const aMods = armData.thiefMods || {};
       const out = {};
-      for (const k of Object.keys(base)) {
-        out[k] = Math.max(0, Math.min(95, base[k] + (rMods[k] || 0) + (dMods[k] || 0)));
-      }
 
-      if (charClass === 'Ladrão') {
-        const bonusPts = 60 + (lvl - 1) * 30;
-        const weights = { openLocks: 0.16, findTraps: 0.15, moveSilently: 0.16, hideShadows: 0.16, pickPockets: 0.12, detectNoise: 0.11, climbWalls: 0.08, readLanguages: 0.06 };
-        for (const [k, w] of Object.entries(weights)) {
-          out[k] = Math.min(95, out[k] + Math.round(bonusPts * w));
+      for (const k of Object.keys(THIEF_BASE_SCORES)) {
+        if (pool.mode === 'bard' && !BARD_ACTIVE_THIEF_KEYS.includes(k)) {
+          out[k] = { base: 0, raceMod: 0, dexMod: 0, armorMod: 0, effectiveBase: 0, inactive: true };
+          continue;
         }
-      } else if (charClass === 'Bardo') {
-        const bonusPts = 20 + (lvl - 1) * 15;
-        out.pickPockets = Math.min(95, out.pickPockets + Math.round(bonusPts * 0.25));
-        out.detectNoise = Math.min(95, out.detectNoise + Math.round(bonusPts * 0.30));
-        out.climbWalls = Math.min(95, out.climbWalls + Math.round(bonusPts * 0.25));
-        out.readLanguages = Math.min(95, out.readLanguages + Math.round(bonusPts * 0.20));
-        out.openLocks = 0; out.findTraps = 0; out.moveSilently = 0; out.hideShadows = 0;
+        if (pool.mode === 'ranger') {
+          if (!RANGER_ACTIVE_THIEF_KEYS.includes(k)) {
+            out[k] = { base: 0, raceMod: 0, dexMod: 0, armorMod: 0, effectiveBase: 0, inactive: true };
+            continue;
+          }
+          const base = k === 'moveSilently' ? (15 + (pool.level - 1) * 6) : (10 + (pool.level - 1) * 6);
+          const raceMod = rMods[k] || 0;
+          const armorMod = aMods[k] || 0;
+          out[k] = {
+            base, raceMod, dexMod: 0, armorMod,
+            effectiveBase: Math.max(0, Math.min(95, base + raceMod + armorMod)),
+            inactive: false
+          };
+          continue;
+        }
+        const base = THIEF_BASE_SCORES[k] || 0;
+        const raceMod = rMods[k] || 0;
+        const dexMod = dMods[k] || 0;
+        const armorMod = aMods[k] || 0;
+        out[k] = {
+          base, raceMod, dexMod, armorMod,
+          effectiveBase: Math.max(0, Math.min(95, base + raceMod + dexMod + armorMod)),
+          inactive: false
+        };
       }
-      return out;
+      return { pool, armData, breakdown: out };
+    }
+
+    function buildDefaultThiefPointsForChar(c = state.character) {
+      const pool = getThiefPointPoolInfo(c);
+      const pts = {
+        pickPockets: 0, openLocks: 0, findTraps: 0, moveSilently: 0,
+        hideShadows: 0, detectNoise: 0, climbWalls: 0, readLanguages: 0
+      };
+      if (pool.totalPool <= 0) return pts;
+
+      const weights = pool.mode === 'bard'
+        ? { pickPockets: 0.25, detectNoise: 0.30, climbWalls: 0.25, readLanguages: 0.20 }
+        : { openLocks: 0.16, findTraps: 0.15, moveSilently: 0.16, hideShadows: 0.16, pickPockets: 0.12, detectNoise: 0.11, climbWalls: 0.08, readLanguages: 0.06 };
+
+      let spent = 0;
+      const keys = Object.keys(weights);
+      for (const k of keys) {
+        const alloc = Math.min(pool.maxPerSkill, Math.floor(pool.totalPool * weights[k]));
+        pts[k] = alloc;
+        spent += alloc;
+      }
+      let idx = 0;
+      let guard = 0;
+      while (spent < pool.totalPool && guard < 400) {
+        const k = keys[idx % keys.length];
+        if (pts[k] < pool.maxPerSkill) {
+          pts[k] += 1;
+          spent += 1;
+        }
+        idx++;
+        guard++;
+      }
+      return pts;
+    }
+
+    function ensureThiefSkillPointsInitialized(c = state.character) {
+      const pool = getThiefPointPoolInfo(c);
+      if (pool.mode !== 'thief' && pool.mode !== 'bard') return;
+      if (c.thiefSkillPoints && typeof c.thiefSkillPoints === 'object') {
+        const sum = pool.activeKeys.reduce((s, k) => s + (parseInt(c.thiefSkillPoints[k], 10) || 0), 0);
+        if (sum > 0 || c.thiefSkillsManual) return;
+      }
+      if (c.thiefSkillsManual && c.thiefSkills) {
+        const { breakdown } = getThiefSkillModifiersBreakdown(c);
+        const inferred = {
+          pickPockets: 0, openLocks: 0, findTraps: 0, moveSilently: 0,
+          hideShadows: 0, detectNoise: 0, climbWalls: 0, readLanguages: 0
+        };
+        for (const k of pool.activeKeys) {
+          const curVal = parseInt(c.thiefSkills[k], 10) || 0;
+          const effBase = breakdown[k]?.effectiveBase || 0;
+          inferred[k] = Math.max(0, curVal - effBase);
+        }
+        c.thiefSkillPoints = inferred;
+      } else {
+        c.thiefSkillPoints = buildDefaultThiefPointsForChar(c);
+      }
+    }
+
+    function computeOfficialThiefSkills(race, charClass, level, dexScore) {
+      const tempChar = {
+        race,
+        charClass,
+        classMode: 'single',
+        classes: [{ name: charClass, level }],
+        level,
+        attributes: { DES: dexScore },
+        armor: 'leather'
+      };
+      tempChar.thiefSkillPoints = buildDefaultThiefPointsForChar(tempChar);
+      return computeCombinedThiefSkills(tempChar);
     }
 
     // =========================================================================
@@ -7553,6 +7764,11 @@ ${transcript}`
       setV(`${targetPrefix}DmgL`, w.dmgL);
       setV(`${targetPrefix}Rof`, w.rof);
       setV(`${targetPrefix}Speed`, String(w.speed));
+      const inferredAmmo = inferWeaponAmmoType(w.name, w.type);
+      setV(`${targetPrefix}AmmoType`, w.type === 'ranged' ? inferredAmmo : 'auto');
+      if (inferredAmmo === 'self') setV(`${targetPrefix}AmmoQty`, '6');
+      syncWeaponFormAmmoRow(targetPrefix);
+      syncWeaponSpecCheckbox(targetPrefix);
       const sel = document.getElementById(`${targetPrefix}PresetSelect`);
       if (sel) sel.value = '';
     }
@@ -7959,18 +8175,35 @@ ${transcript}`
       sendToKeeper(`[INSPIRAR ALIADOS AD&D 2E] ${msg}`, true);
     }
 
+    function characterHasSpellsForRest(c = state.character) {
+      return Boolean((c.spellSlots || []).some(v => v > 0) || (c.spells || []).length > 0);
+    }
+
     function openRestModal() {
       const c = state.character;
+      const isCaster = characterHasSpellsForRest(c);
+      const isPaladin = characterHasClass(c, 'Paladino', true);
       const hasHealingProf = (c.proficiencies || []).some(p => /cura|primeiros socorros|herbalism|healing/i.test(p.name));
+      const restExtras = [];
+      if (isCaster) restExtras.push('magias memorizadas');
+      if (isPaladin) restExtras.push('Imposição de Mãos');
+      const normalDesc = restExtras.length
+        ? `Recupera +1 PV/dia e restaura ${restExtras.join(' e ')}.`
+        : 'Recupera +1 PV/dia e elimina fadiga de marcha/viagem.';
+
       const bodyHtml = `
         <div class="space-y-3 text-xs font-mono">
+          <div class="bg-parchment-200/70 border border-sepia-400 rounded px-2.5 py-1.5 flex items-center justify-between">
+            <span><strong>${escapeHtml(c.name)}</strong> (${escapeHtml(getCharacterClassDisplay(c))})</span>
+            <span class="font-bold text-crimson-800">❤ PV ${c.hp}/${c.hpMax}</span>
+          </div>
           <p class="text-sepia-800">Escolha o tipo de descanso conforme as regras oficiais do <strong>Livro do Jogador AD&amp;D 2E</strong>:</p>
           <div class="space-y-1.5">
             <label class="flex items-start gap-2 bg-parchment-50 border border-sepia-400 rounded p-2 cursor-pointer">
               <input type="radio" name="restType" value="normal" checked class="mt-0.5 accent-red-800" />
               <div>
                 <div class="font-bold text-crimson-800">🌙 Descanso Padrão (8h / Viagem) — +1 PV/dia</div>
-                <div class="text-[10px] text-sepia-700">Restaura magias memorizadas e habilidades diárias (Imposição de Mãos).</div>
+                <div class="text-[10px] text-sepia-700">${normalDesc}</div>
               </div>
             </label>
             <label class="flex items-start gap-2 bg-parchment-50 border border-sepia-400 rounded p-2 cursor-pointer">
@@ -7992,7 +8225,7 @@ ${transcript}`
         </div>
       `;
       openModal(
-        '🌙 Descanso & Memorização (AD&D 2E)',
+        isCaster ? '🌙 Descanso & Memorização (AD&D 2E)' : '🌙 Descanso & Recuperação (AD&D 2E)',
         bodyHtml,
         `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
          <button type="button" onclick="confirmRestAndMemorize()" class="btn-tsrblue px-4 py-1.5 rounded text-xs font-display uppercase">🌙 Confirmar Descanso</button>`
@@ -8007,6 +8240,8 @@ ${transcript}`
       const totalHeal = days * perDay;
 
       const c = state.character;
+      const isCaster = characterHasSpellsForRest(c);
+      const isPaladin = characterHasClass(c, 'Paladino', true);
       c.spells.forEach(s => { s.cast = false; });
       c.layOnHandsUsed = false;
       const prevHp = c.hp;
@@ -8020,7 +8255,11 @@ ${transcript}`
 
       const lbl = mode === 'complete' ? 'Repouso Absoluto' : 'Descanso Padrão';
       const healed = Math.max(0, c.hp - prevHp);
-      appendSystemMessage(`🌙 ${lbl} (${days} dia${days > 1 ? 's' : ''}${careBonus ? ' + cuidados médicos' : ''}): Magias memorizadas e usos diários restaurados; +${healed} PV (PV ${c.hp}/${c.hpMax}).`);
+      const restoredParts = [];
+      if (isCaster) restoredParts.push('magias memorizadas restauradas');
+      if (isPaladin) restoredParts.push('Imposição de Mãos restaurada');
+      const restoredStr = restoredParts.length ? `${restoredParts.join(' e ')}; ` : '';
+      appendSystemMessage(`🌙 ${lbl} (${days} dia${days > 1 ? 's' : ''}${careBonus ? ' + cuidados médicos' : ''}): ${restoredStr}+${healed} PV (PV ${c.hp}/${c.hpMax}).`);
     }
 
     function adjustConsumable(key, delta) {
@@ -8029,6 +8268,7 @@ ${transcript}`
       }
       state.character.consumables[key] = Math.max(0, (parseInt(state.character.consumables[key], 10) || 0) + delta);
       renderConsumables();
+      renderWeapons();
       saveState();
     }
 
@@ -8561,35 +8801,19 @@ ${transcript}`
     }
 
     function computeCombinedThiefSkills(c = state.character) {
-      const entries = getActiveClassEntries(c, true);
-      const thiefEntry = entries.find(cl => cl.name === 'Ladrão');
-      const bardEntry = entries.find(cl => cl.name === 'Bardo');
-      const rangerEntry = entries.find(cl => cl.name === 'Ranger');
-      let raw;
-      if (thiefEntry) {
-        raw = computeOfficialThiefSkills(c.race, 'Ladrão', thiefEntry.level, c.attributes.DES);
-      } else if (bardEntry) {
-        raw = computeOfficialThiefSkills(c.race, 'Bardo', bardEntry.level, c.attributes.DES);
-      } else if (rangerEntry) {
-        const rLvl = Math.max(1, parseInt(rangerEntry.level, 10) || 1);
-        const rMods = (ADND2E_RACE_DATA[c.race]?.thiefMods) || {};
-        raw = {
-          pickPockets: 0, openLocks: 0, findTraps: 0,
-          moveSilently: Math.min(99, Math.max(5, 15 + (rLvl - 1) * 6 + (rMods.moveSilently || 0))),
-          hideShadows: Math.min(99, Math.max(5, 10 + (rLvl - 1) * 6 + (rMods.hideShadows || 0))),
-          detectNoise: 0, climbWalls: 0, readLanguages: 0
-        };
-      } else {
-        const first = entries[0] || { name: c.charClass, level: c.level };
-        raw = computeOfficialThiefSkills(c.race, first.name, first.level, c.attributes.DES);
-      }
-      const armData = ADND2E_ARMOR_DATA[c.armor || 'none'] || ADND2E_ARMOR_DATA.none;
-      const aMods = armData.thiefMods || {};
-      const out = { ...raw };
-      for (const [k, mod] of Object.entries(aMods)) {
-        if (out[k] !== undefined && out[k] > 0) {
-          out[k] = Math.max(0, Math.min(95, out[k] + mod));
+      ensureThiefSkillPointsInitialized(c);
+      const { pool, breakdown } = getThiefSkillModifiersBreakdown(c);
+      const pts = c.thiefSkillPoints || {};
+      const out = {};
+      for (const k of Object.keys(THIEF_BASE_SCORES)) {
+        const b = breakdown[k];
+        if (!b || b.inactive) {
+          out[k] = 0;
+          continue;
         }
+        const alloc = (pool.mode === 'thief' || pool.mode === 'bard') ? Math.max(0, parseInt(pts[k], 10) || 0) : 0;
+        const rawTotal = b.base + b.raceMod + b.dexMod + b.armorMod + alloc;
+        out[k] = Math.max(0, Math.min(95, rawTotal));
       }
       return out;
     }
@@ -8761,7 +8985,12 @@ ${transcript}`
       normalizeCharacterClasses(charObj);
       const raceInfo = ADND2E_RACE_DATA[charObj.race] || ADND2E_RACE_DATA['Humano'];
       const slots = computeCombinedProficiencySlots(charObj);
-      const wpnNames = (charObj.weapons || []).map(w => w.name).join(', ') || 'Definir';
+      const wpnNames = (charObj.weapons || []).map(w => w.specialized ? `${w.name} (Esp.)` : w.name).join(', ') || 'Definir';
+      const wpnSlotsUsed = (charObj.weapons || []).reduce((sum, w) => {
+        if (w.proficient === false) return sum;
+        const sp = getWeaponSpecializationBonuses(charObj, w);
+        return sum + 1 + (sp.active ? sp.extraSlots : 0);
+      }, 0);
 
       const lines = [`• ${raceInfo.traits}`];
       if (charObj.classMode === 'multi') {
@@ -8783,7 +9012,7 @@ ${transcript}`
         const clsInfo = ADND2E_CLASS_DATA[charObj.charClass] || ADND2E_CLASS_DATA['Guerreiro'];
         lines.push(`• ${clsInfo.abilitiesFn(charObj.level)}`);
       }
-      lines.push(`• Perícias (PHB 2E): ${slots.wpnSlots} espaço(s) de Armas [${wpnNames}] | ${slots.nwpSlots} espaço(s) Não-Bélicas (inclui +${getIntMods(charObj.attributes.INT).langs} de INT).`);
+      lines.push(`• Perícias (PHB 2E): ${wpnSlotsUsed}/${slots.wpnSlots} espaço(s) de Armas [${wpnNames}] | ${slots.nwpSlots} espaço(s) Não-Bélicas (inclui +${getIntMods(charObj.attributes.INT).langs} de INT).`);
 
       const autoBlock = lines.join('\n');
       const marker = '--- Notas Pessoais ---';
@@ -8962,15 +9191,18 @@ ${transcript}`
         changedNotes.push('Perícias');
       }
 
-      // 9. Habilidades de Ladrão / Furtividade do Ranger (%) — respeita distribuição manual!
+      // 9. Habilidades de Ladrão / Bardo / Ranger (%) — preserva pontos gastos e reaplica Raça, DES e Armadura
       if (['race', 'class', 'level', 'DES', 'classMode', 'armor'].includes(trigger)) {
-        if (trigger === 'class' || !c.thiefSkillsManual) {
-          if (trigger === 'class') c.thiefSkillsManual = false;
-          c.thiefSkills = computeCombinedThiefSkills(c);
+        if (trigger === 'class' || trigger === 'classMode') {
+          c.thiefSkillsManual = false;
+          c.thiefSkillPoints = buildDefaultThiefPointsForChar(c);
+        } else if (trigger === 'level' && !c.thiefSkillsManual) {
+          c.thiefSkillPoints = buildDefaultThiefPointsForChar(c);
         } else if (trigger === 'level' && (characterHasClass(c, 'Ladrão', true) || characterHasClass(c, 'Bardo', true))) {
           const pts = characterHasClass(c, 'Ladrão', true) ? 30 : 15;
-          changedNotes.push(`Distribua +${pts}% em Ladrão`);
+          changedNotes.push(`+${pts} pts em Ladrão`);
         }
+        c.thiefSkills = computeCombinedThiefSkills(c);
         if (characterHasClass(c, 'Ladrão', true) || characterHasClass(c, 'Bardo', true) || characterHasClass(c, 'Ranger', true)) {
           const wrap = document.getElementById('thiefSkillsWrap');
           const icon = document.getElementById('thiefToggleIcon');
@@ -9570,6 +9802,149 @@ ${transcript}`
       return 0;
     }
 
+    function canCharacterSpecializeInWeapons(c = state.character) {
+      if (!c) return false;
+      normalizeCharacterClasses(c);
+      if (c.classMode === 'single') return c.charClass === 'Guerreiro';
+      if (c.classMode === 'dual') {
+        const active = getActiveClassEntries(c, true);
+        return active.some(cl => cl.name === 'Guerreiro');
+      }
+      return false;
+    }
+
+    function getFighterLevelForSpecialization(c = state.character) {
+      normalizeCharacterClasses(c);
+      const fEntry = (c.classes || []).find(cl => cl.name === 'Guerreiro');
+      if (fEntry) return Math.max(1, parseInt(fEntry.level, 10) || 1);
+      return Math.max(1, parseInt(c.level, 10) || 1);
+    }
+
+    function isBowWeaponName(name) {
+      return /(arco|bow)/i.test(normalizeText(name || ''));
+    }
+
+    function getWeaponSpecializationBonuses(c, weaponObj) {
+      if (!weaponObj || !weaponObj.specialized || weaponObj.proficient === false) {
+        return { active: false, hit: 0, dmg: 0, rofOverride: null, extraSlots: 0, isHouseRule: false, note: '' };
+      }
+      const lvl = getFighterLevelForSpecialization(c);
+      const isBow = isBowWeaponName(weaponObj.name);
+      const isCrossbow = /(besta|crossbow)/i.test(normalizeText(weaponObj.name || ''));
+      const isMelee = weaponObj.type !== 'ranged';
+      const legal = canCharacterSpecializeInWeapons(c);
+
+      let rofOverride = null;
+      if (isMelee) {
+        rofOverride = lvl >= 13 ? '5/2' : (lvl >= 7 ? '2' : '3/2');
+      } else if (isCrossbow) {
+        const isHeavy = /(pesada|heavy)/i.test(normalizeText(weaponObj.name || ''));
+        rofOverride = isHeavy ? (lvl >= 13 ? '1' : '1/2') : (lvl >= 13 ? '2' : '3/2');
+      }
+
+      return {
+        active: true,
+        hit: 1,
+        dmg: 2,
+        rofOverride,
+        extraSlots: isBow ? 2 : 1,
+        isHouseRule: !legal,
+        note: isBow ? 'Esp. Arco (+1/+2; Queima-Roupa ≤9m: +2/+2)' : 'Especialização (+1 acerto, +2 dano)'
+      };
+    }
+
+    function getEffectiveWeaponRof(c, weaponObj) {
+      if (!weaponObj) return '1';
+      const spec = getWeaponSpecializationBonuses(c, weaponObj);
+      if (spec.active && spec.rofOverride) {
+        return spec.rofOverride;
+      }
+      return weaponObj.rof || '1';
+    }
+
+    function inferWeaponAmmoType(weaponName, weaponType) {
+      if (weaponType !== 'ranged') return 'none';
+      const n = normalizeText(weaponName || '');
+      if (/(arco|bow)/.test(n)) return 'arrows';
+      if (/(besta|crossbow)/.test(n)) return 'bolts';
+      if (/(funda|sling)/.test(n)) return 'bullets';
+      if (/(dardo|dart|azagaia|javelin|arremesso|throwing|machadinha|faca|adaga|lanca|spear|shuriken)/.test(n)) return 'self';
+      return 'none';
+    }
+
+    function getWeaponAmmoInfo(weaponObj, c = state.character) {
+      if (!weaponObj) return { type: 'none', label: '', icon: '', qty: null, isSelf: false };
+      const rawType = weaponObj.ammoType && weaponObj.ammoType !== 'auto'
+        ? weaponObj.ammoType
+        : inferWeaponAmmoType(weaponObj.name, weaponObj.type);
+      if (rawType === 'arrows') {
+        return { type: 'arrows', label: 'Flechas', icon: '🏹', qty: parseInt(c.consumables?.arrows, 10) || 0, isSelf: false };
+      }
+      if (rawType === 'bolts') {
+        return { type: 'bolts', label: 'Virotes', icon: '🎯', qty: parseInt(c.consumables?.bolts, 10) || 0, isSelf: false };
+      }
+      if (rawType === 'bullets') {
+        return { type: 'bullets', label: 'Pedras', icon: '🪨', qty: parseInt(c.consumables?.bullets, 10) || 0, isSelf: false };
+      }
+      if (rawType === 'self') {
+        const q = weaponObj.ammoQty !== undefined && weaponObj.ammoQty !== null ? (parseInt(weaponObj.ammoQty, 10) || 0) : 6;
+        return { type: 'self', label: 'Unid.', icon: '🗡', qty: q, isSelf: true };
+      }
+      return { type: 'none', label: '', icon: '', qty: null, isSelf: false };
+    }
+
+    function adjustWeaponSelfAmmo(idx, delta) {
+      const w = state.character.weapons?.[idx];
+      if (!w) return;
+      const cur = w.ammoQty !== undefined && w.ammoQty !== null ? (parseInt(w.ammoQty, 10) || 0) : 6;
+      w.ammoQty = Math.max(0, Math.min(99, cur + delta));
+      renderWeapons();
+      saveState();
+    }
+
+    function syncWeaponFormAmmoRow(prefix = 'wpn') {
+      const typeEl = document.getElementById(`${prefix}Type`);
+      const ammoRow = document.getElementById(`${prefix}AmmoRow`);
+      const ammoSel = document.getElementById(`${prefix}AmmoType`);
+      const qtyEl = document.getElementById(`${prefix}AmmoQty`);
+      const nameVal = document.getElementById(`${prefix}Name`)?.value || '';
+      const isRanged = typeEl && typeEl.value === 'ranged';
+      if (ammoRow) ammoRow.classList.toggle('hidden', !isRanged);
+      if (!isRanged) {
+        if (qtyEl) qtyEl.classList.add('hidden');
+        return;
+      }
+      const selVal = ammoSel ? ammoSel.value : 'auto';
+      const resolved = selVal === 'auto' ? inferWeaponAmmoType(nameVal, 'ranged') : selVal;
+      if (qtyEl) qtyEl.classList.toggle('hidden', resolved !== 'self');
+    }
+
+    function syncWeaponSpecCheckbox(prefix = 'wpn') {
+      const profEl = document.getElementById(`${prefix}Proficient`);
+      const specEl = document.getElementById(`${prefix}Specialized`);
+      const hintEl = document.getElementById(`${prefix}SpecHint`);
+      if (!profEl || !specEl) return;
+      if (!profEl.checked) {
+        specEl.checked = false;
+        specEl.disabled = true;
+      } else {
+        specEl.disabled = false;
+      }
+      if (hintEl) {
+        if (specEl.checked) {
+          const legal = canCharacterSpecializeInWeapons(state.character);
+          const nameVal = document.getElementById(`${prefix}Name`)?.value || '';
+          const cost = isBowWeaponName(nameVal) ? '2 slots extras' : '1 slot extra';
+          hintEl.innerHTML = legal
+            ? `⭐ <strong>Especialização ativa:</strong> +1 acerto, +2 dano e #AT aprimorado automaticamente (${cost}). Não some nos campos Acerto/Dano+ acima.`
+            : `⚠️ <strong>Regra PHB 2E:</strong> Especialização é exclusiva de Guerreiro puro/duplo (${cost}). Marcado como regra da casa — aplica +1 acerto, +2 dano e #AT automaticamente.`;
+          hintEl.classList.remove('hidden');
+        } else {
+          hintEl.classList.add('hidden');
+        }
+      }
+    }
+
     function getEffectiveWeaponDmgBonus(weaponObj) {
       if (!weaponObj) return 0;
       if (weaponObj.dmgBonus !== undefined && weaponObj.dmgBonus !== null && weaponObj.dmgBonus !== '') {
@@ -9586,23 +9961,26 @@ ${transcript}`
       const c = state.character;
       const strDmg = weaponType === 'melee' ? getStrMods(c.attributes.FOR, c.strExc).dmg : 0;
       const wpnDmgBonus = getEffectiveWeaponDmgBonus(weaponObj);
+      const spec = getWeaponSpecializationBonuses(c, weaponObj);
+      const specDmg = spec.active ? spec.dmg : 0;
       const mult = Math.max(1, parseInt(backstabMult, 10) || 1);
       const fSM = (weaponObj && weaponObj.dmgSM) ? weaponObj.dmgSM : '1d4';
       const fL = (weaponObj && weaponObj.dmgL) ? weaponObj.dmgL : fSM;
 
       const rSM = rollFormula(fSM);
       const baseSM = rSM.total * mult;
-      const totalSM = Math.max(1, baseSM + strDmg + wpnDmgBonus);
+      const totalSM = Math.max(1, baseSM + strDmg + wpnDmgBonus + specDmg);
       const rL = (fL === fSM) ? rSM : rollFormula(fL);
       const baseL = rL.total * mult;
-      const totalL = Math.max(1, baseL + strDmg + wpnDmgBonus);
+      const totalL = Math.max(1, baseL + strDmg + wpnDmgBonus + specDmg);
 
       const multTag = mult > 1 ? `×${mult}` : '';
       const strPart = strDmg !== 0 ? ` ${fmtSign(strDmg)} FOR` : '';
       const wpnPart = wpnDmgBonus !== 0 ? ` ${fmtSign(wpnDmgBonus)} Arma` : '';
+      const specPart = specDmg !== 0 ? ` ${fmtSign(specDmg)} Esp.` : '';
 
-      const detailSM = `${totalSM} (${rSM.detail}${multTag}${wpnPart}${strPart})`;
-      const detailL = `${totalL} (${rL.detail}${multTag}${wpnPart}${strPart})`;
+      const detailSM = `${totalSM} (${rSM.detail}${multTag}${wpnPart}${specPart}${strPart})`;
+      const detailL = `${totalL} (${rL.detail}${multTag}${wpnPart}${specPart}${strPart})`;
 
       let text = '';
       if (preferredSize === 'SM') {
@@ -9617,28 +9995,41 @@ ${transcript}`
       return { totalSM, totalL, detailSM, detailL, text, preferredSize };
     }
 
-    function consumeRangedAmmoIfApplicable(weaponName, weaponType) {
-      if (weaponType !== 'ranged') return '';
-      const n = normalizeText(weaponName);
-      let key = null, label = '';
-      if (/(arco|bow)/.test(n)) { key = 'arrows'; label = 'Flechas'; }
-      else if (/(besta|crossbow)/.test(n)) { key = 'bolts'; label = 'Virotes'; }
-      else if (/(funda|sling)/.test(n)) { key = 'bullets'; label = 'Pedras'; }
-      if (!key) return '';
+    function consumeRangedAmmoIfApplicable(weaponName, weaponType, weaponObj = null) {
+      const resolvedWpn = weaponObj || (state.character.weapons || []).find(w => normalizeText(w.name) === normalizeText(weaponName)) || { name: weaponName, type: weaponType };
+      const ammo = getWeaponAmmoInfo(resolvedWpn, state.character);
+      if (ammo.type === 'none') return '';
+
+      if (ammo.isSelf) {
+        const cur = ammo.qty;
+        if (cur <= 0) {
+          showToast(`⚠️ Sem unidades de ${weaponName} restantes na aba Equip.!`, true);
+          return ` [⚠️ 0 ${weaponName}]`;
+        }
+        const left = cur - 1;
+        resolvedWpn.ammoQty = left;
+        renderWeapons();
+        saveState();
+        if (left === 0) showToast(`⚠️ Última unidade de ${weaponName} arremessada (0 restantes)!`, true);
+        else if (left <= 2) showToast(`🗡 Poucas unidades de ${weaponName}: restam ${left}.`);
+        return '';
+      }
+
       if (!state.character.consumables) {
         state.character.consumables = { arrows: 20, bolts: 0, bullets: 0, torches: 6, oil: 2, rations: 7 };
       }
-      const cur = parseInt(state.character.consumables[key], 10) || 0;
+      const cur = parseInt(state.character.consumables[ammo.type], 10) || 0;
       if (cur <= 0) {
-        showToast(`⚠️ Sem ${label} restantes na ficha! (Ajuste na aba Armas se reabasteceu).`, true);
-        return ` [⚠️ 0 ${label}]`;
+        showToast(`⚠️ Sem ${ammo.label} restantes na ficha! (Ajuste na aba Equip. se reabasteceu).`, true);
+        return ` [⚠️ 0 ${ammo.label}]`;
       }
       const left = cur - 1;
-      state.character.consumables[key] = left;
+      state.character.consumables[ammo.type] = left;
       renderConsumables();
+      renderWeapons();
       saveState();
-      if (left === 0) showToast(`⚠️ Última unidade de ${label} disparada (0 restantes)!`, true);
-      else if (left <= 3) showToast(`🏹 Pouca munição: restam ${left} ${label}.`);
+      if (left === 0) showToast(`⚠️ Última unidade de ${ammo.label} disparada (0 restantes)!`, true);
+      else if (left <= 3) showToast(`${ammo.icon} Pouca munição: restam ${left} ${ammo.label}.`);
       return '';
     }
 
@@ -9713,11 +10104,13 @@ ${transcript}`
       const blessMod = c.conditions?.blessed ? 1 : 0;
       const wpnBonus = parseInt(bonus, 10) || 0;
       const nonProfPen = (resolvedWeapon && resolvedWeapon.proficient === false) ? getNonProficiencyPenalty(c) : 0;
+      const spec = getWeaponSpecializationBonuses(c, resolvedWeapon);
+      const specHit = spec.active ? spec.hit : 0;
       const sit = parseInt(sitMod, 10) || 0;
       const racialClass = getRacialAndClassAttackBonus(c, weaponName, weaponType, extraOpts.targetName || '');
-      const totalMod = attrMod + wpnBonus + nonProfPen + sit + blessMod + racialClass.total;
+      const totalMod = attrMod + wpnBonus + specHit + nonProfPen + sit + blessMod + racialClass.total;
 
-      consumeRangedAmmoIfApplicable(weaponName, weaponType);
+      consumeRangedAmmoIfApplicable(weaponName, weaponType, resolvedWeapon);
 
       const d20 = rollDie(20);
       const total = d20 + totalMod;
@@ -9726,6 +10119,7 @@ ${transcript}`
       const modParts = [];
       if (attrMod) modParts.push(`${fmtSign(attrMod)} ${weaponType === 'ranged' ? 'DES' : 'FOR'}`);
       if (wpnBonus) modParts.push(`${fmtSign(wpnBonus)} Arma`);
+      if (specHit) modParts.push(`${fmtSign(specHit)} Esp.`);
       if (nonProfPen) modParts.push(`${nonProfPen} Não-Prof.`);
       if (blessMod) modParts.push('+1 Bênção');
       if (racialClass.parts.length) modParts.push(...racialClass.parts);
@@ -9808,7 +10202,8 @@ ${transcript}`
 
     function executeFullRoundWeaponAttack(weaponObj, sitMod = 0, targetAC = null, extraOpts = {}) {
       const roundNum = extraOpts.roundNum || (getCurrentCombatTracker().round || 1);
-      const numAttacks = getAttacksCountForRound(weaponObj?.rof || '1', roundNum);
+      const effRof = getEffectiveWeaponRof(state.character, weaponObj);
+      const numAttacks = getAttacksCountForRound(effRof, roundNum);
       const perTargets = Array.isArray(extraOpts.perAttackTargets) && extraOpts.perAttackTargets.length
         ? extraOpts.perAttackTargets
         : null;
@@ -9837,7 +10232,7 @@ ${transcript}`
         });
         summaries.push(`Ataque ${i}/${numAttacks}${atkTargetName ? ` → ${atkTargetName}` : ''}: ${r.summaryText.replace(/^\[ATAQUE \+ DANO AD&D 2E\]\s*/, '')}`);
       }
-      const combinedPrompt = `[ATAQUE MÚLTIPLO AD&D 2E — ${numAttacks} ataques (#AT ${weaponObj.rof}, Rodada ${roundNum})]\n` +
+      const combinedPrompt = `[ATAQUE MÚLTIPLO AD&D 2E — ${numAttacks} ataques (#AT ${effRof}, Rodada ${roundNum})]\n` +
         summaries.join('\n') +
         `\nREGRA DE ALVOS: Aplique o dano de cada ataque ESTRITAMENTE ao respectivo alvo indicado acima (nunca some dano de alvos diferentes em um só inimigo).`;
       sendToKeeper(combinedPrompt, true);
@@ -13873,7 +14268,8 @@ ${sampleText}`
 
       const msgIdx = opts.msgIdx !== undefined ? opts.msgIdx : -1;
       const roundNum = opts.roundNum || (msgIdx >= 0 ? state.messages[msgIdx]?.combatData?.round : null) || (getCurrentCombatTracker().round || 1);
-      const numAttacks = getAttacksCountForRound(w.rof || '1', roundNum);
+      const effRof = getEffectiveWeaponRof(c, w);
+      const numAttacks = getAttacksCountForRound(effRof, roundNum);
       const aliveEnemies = getAliveCombatEnemies(msgIdx);
       const defaultEnemyIdx = (opts.preselectedEnemyIdx !== undefined && opts.preselectedEnemyIdx >= 0 && aliveEnemies[opts.preselectedEnemyIdx])
         ? opts.preselectedEnemyIdx
@@ -13979,8 +14375,17 @@ ${sampleText}`
       const bodyHtml = `
         <div class="space-y-3 text-xs font-mono">
           <div class="bg-crimson-100/75 border border-crimson-700/40 rounded p-2.5 space-y-0.5">
-            <div class="font-display font-bold text-sm text-crimson-800">⚔ ${escapeHtml(w.name)} (${numAttacks} ataque${numAttacks > 1 ? 's' : ''} na Rodada ${roundNum})</div>
-            <div class="text-[10px] text-sepia-800">${w.type === 'ranged' ? 'Distância' : 'Corpo a Corpo'} • Bôn ${fmtSign(w.bonus)} • P/M ${escapeHtml(w.dmgSM)} • G ${escapeHtml(w.dmgL)}</div>
+            ${(() => {
+              const spec = getWeaponSpecializationBonuses(c, w);
+              const ammo = getWeaponAmmoInfo(w, c);
+              const hitTot = (parseInt(w.bonus, 10) || 0) + (spec.active ? spec.hit : 0);
+              const dmgTot = getEffectiveWeaponDmgBonus(w) + (spec.active ? spec.dmg : 0);
+              const ammoTxt = ammo.type !== 'none' ? ` • ${ammo.icon} ${ammo.qty} ${ammo.label}` : '';
+              return `
+                <div class="font-display font-bold text-sm text-crimson-800">⚔ ${escapeHtml(w.name)}${spec.active ? ' ⭐' : ''} (${numAttacks} ataque${numAttacks > 1 ? 's' : ''} na Rodada ${roundNum})</div>
+                <div class="text-[10px] text-sepia-800">${w.type === 'ranged' ? 'Distância' : 'Corpo a Corpo'} • #AT ${escapeHtml(effRof)} • Atq ${fmtSign(hitTot)}${dmgTot ? ` / Dano ${fmtSign(dmgTot)}` : ''} • P/M ${escapeHtml(w.dmgSM)} • G ${escapeHtml(w.dmgL)}${ammoTxt}</div>
+              `;
+            })()}
           </div>
           ${targetsHtml}
           <div class="pt-1.5 border-t border-sepia-300 space-y-1.5">
@@ -14191,7 +14596,7 @@ ${sampleText}`
         ? `[Iniciativa Rodada ${roundNum}: Você ${init.pInit} vs Inimigos ${init.eInit} — ${init.verdict}]`
         : '';
 
-      const numAttacks = getAttacksCountForRound(w.rof || '1', roundNum);
+      const numAttacks = getAttacksCountForRound(getEffectiveWeaponRof(c, w), roundNum);
       const aliveEnemies = getAliveCombatEnemies(msgIdx);
 
       let targetName = '';
@@ -14274,7 +14679,7 @@ ${sampleText}`
         showToast('⚠️ Aviso: Escudo equipado na ficha — no AD&D 2E lutar com duas armas dispensa escudo.');
       }
 
-      const mainCount = getAttacksCountForRound(mainWpn.rof || '1', roundNum);
+      const mainCount = getAttacksCountForRound(getEffectiveWeaponRof(c, mainWpn), roundNum);
       const summaries = [];
       for (let i = 1; i <= mainCount; i++) {
         const rM = executeAttackRoll(mainWpn.name, mainWpn.bonus, 'melee', pen.mainPen, targetAC, mainWpn, false, {
@@ -14458,12 +14863,18 @@ ${sampleText}`
       const c = state.character;
       const init = rollAutoGroupInitiative(false);
       const wpnsHtml = c.weapons.length
-        ? c.weapons.map((w, idx) => `
+        ? c.weapons.map((w, idx) => {
+            const spec = getWeaponSpecializationBonuses(c, w);
+            const effRof = getEffectiveWeaponRof(c, w);
+            const hitTot = (parseInt(w.bonus, 10) || 0) + (spec.active ? spec.hit : 0);
+            const ammo = getWeaponAmmoInfo(w, c);
+            const ammoTxt = ammo.type !== 'none' ? ` • ${ammo.icon}${ammo.qty}` : '';
+            return `
             <button type="button" onclick="openWeaponTargetModal(${idx}, { initNote: '[Iniciativa Auto: Você ${init.pInit} vs Inimigos ${init.eInit} — ${init.verdict}]' });" class="w-full text-left btn-crimson px-2.5 py-1.5 rounded text-xs">
-              <div class="font-bold">⚔ ${escapeHtml(w.name)} (${w.type === 'ranged' ? 'Dist.' : 'Corpo'} • #AT ${escapeHtml(w.rof || '1')})</div>
-              <div class="text-[10px] opacity-90">Bôn ${fmtSign(w.bonus)} • P/M ${escapeHtml(w.dmgSM)} • G ${escapeHtml(w.dmgL)} • Escolher alvo(s)</div>
+              <div class="font-bold">⚔ ${escapeHtml(w.name)}${spec.active ? ' ⭐' : ''} (${w.type === 'ranged' ? 'Dist.' : 'Corpo'} • #AT ${escapeHtml(effRof)}${ammoTxt})</div>
+              <div class="text-[10px] opacity-90">Atq ${fmtSign(hitTot)} • P/M ${escapeHtml(w.dmgSM)} • G ${escapeHtml(w.dmgL)} • Escolher alvo(s)</div>
             </button>
-          `).join('')
+          `; }).join('')
         : '<div class="text-xs italic text-sepia-600">Nenhuma arma cadastrada na ficha.</div>';
 
       const availSpells = c.spells.map((s, idx) => ({ ...s, idx })).filter(s => !s.cast);
@@ -14658,15 +15069,21 @@ ${sampleText}`
              </div>`;
 
         const wpnButtons = c.weapons.length
-          ? c.weapons.map((w, wIdx) => `
+          ? c.weapons.map((w, wIdx) => {
+              const spec = getWeaponSpecializationBonuses(c, w);
+              const effRof = getEffectiveWeaponRof(c, w);
+              const hitTot = (parseInt(w.bonus, 10) || 0) + (spec.active ? spec.hit : 0);
+              const ammo = getWeaponAmmoInfo(w, c);
+              const ammoTxt = ammo.type !== 'none' ? ` • ${ammo.icon}${ammo.qty}` : '';
+              return `
               <button type="button" onclick="executeCombatWeaponChoice(${msgIdx}, ${wIdx})" class="w-full text-left btn-crimson px-2.5 py-2 rounded text-xs transition shadow-sm">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="font-bold">⚔ ${escapeHtml(w.name)}</span>
-                  <span class="text-[10px] opacity-90">${w.type === 'ranged' ? 'Dist.' : 'Corpo'} • #AT ${escapeHtml(w.rof || '1')}</span>
+                  <span class="font-bold">⚔ ${escapeHtml(w.name)}${spec.active ? ' ⭐' : ''}</span>
+                  <span class="text-[10px] opacity-90">${w.type === 'ranged' ? 'Dist.' : 'Corpo'} • #AT ${escapeHtml(effRof)}${ammoTxt}</span>
                 </div>
-                <div class="text-[10px] opacity-90 mt-0.5">Bôn ${fmtSign(w.bonus)} • P/M ${escapeHtml(w.dmgSM)} • G ${escapeHtml(w.dmgL)} • Rola Ataque + Dano</div>
+                <div class="text-[10px] opacity-90 mt-0.5">Atq ${fmtSign(hitTot)} • P/M ${escapeHtml(w.dmgSM)} • G ${escapeHtml(w.dmgL)} • Rola Ataque + Dano</div>
               </button>
-            `).join('')
+            `; }).join('')
           : `<button type="button" onclick="executeAttackRoll('Desarmado', 0, 'melee', 0, null, {name:'Desarmado',dmgSM:'1d2',dmgL:'1d2',type:'melee'}, true)" class="w-full btn-crimson px-2.5 py-2 rounded text-xs font-bold">👊 Ataque Desarmado (1d2)</button>`;
 
         const meleeWpns = c.weapons.map((w, i) => ({ ...w, idx: i })).filter(w => w.type !== 'ranged');
@@ -14807,6 +15224,95 @@ ${sampleText}`
     // =========================================================================
     // 6. INTEGRAÇÃO COM A GEMINI API (gemini-3.5-flash-lite + 4096 + AUTO-CONT.)
     // =========================================================================
+    const CAMPAIGN_MATURITY_PROFILES = {
+      padrao: {
+        label: '⚔ Padrão (Clássico 2E)',
+        short: '⚔ Padrão',
+        desc: 'Fantasia heroica dos anos 90: perigo tático real e aventura equilibrada.',
+        safetyMode: 'permissive',
+        promptDirective: 'MATURIDADE DA CAMPANHA — PADRÃO (FANTASIA CLÁSSICA AD&D 2E): Tom heroico e aventuresco clássico dos anos 90, com perigo real, exploração evocativa e combate tático equilibrado, sem exageros gráficos.'
+      },
+      infantil: {
+        label: '🌟 Infantil (Leve)',
+        short: '🌟 Infantil',
+        desc: 'Aventura imaginativa, enigmas e heroísmo sem sangue nem terror pesado.',
+        safetyMode: 'child_safe',
+        promptDirective: 'MATURIDADE DA CAMPANHA — INFANTIL / INFANTOJUVENIL: Adapte linguagem, desafios e descrições para um público jovem/familiar. Priorize imaginação, exploração, humor leve, enigmas e coragem. PROIBIDO sangue, mutilação, tortura, crueldade, horror perturbador ou temas adultos; inimigos derrotados caem nocauteados, desarmados, enredados ou fogem derrotados.'
+      },
+      adulto: {
+        label: '🍷 Adulto (Realista)',
+        short: '🍷 Adulto',
+        desc: 'Intrigas densas, dilemas morais ambíguos e consequências severas.',
+        safetyMode: 'permissive',
+        promptDirective: 'MATURIDADE DA CAMPANHA — ADULTO (INTRIGA & REALISMO): Conduza a campanha com temas maduros de fantasia medieval: intrigas políticas complexas, dilemas morais sem respostas fáceis, consequências severas das decisões, diálogos firmes e tensão dramática realista. (CUIDADO EDITORIAL): Mantenha a maturidade no peso psicológico, político e dramático — evite conteúdo sexual explícito, violência sexual ou gore gratuito.'
+      },
+      grimdark: {
+        label: '🖤 Grimdark (Sombrio)',
+        short: '🖤 Grimdark',
+        desc: 'Mundo decadente, escassez, horror atmosférico e vitórias amargas.',
+        safetyMode: 'permissive',
+        promptDirective: 'MATURIDADE DA CAMPANHA — GRIMDARK (SOMBRIO & OPRESSIVO): Construa um mundo medieval severo, decadente e implacável: escassez de recursos, instituições corrompidas, horror atmosférico, desgaste físico/emocional, ameaças letais e vitórias amargas com custos morais reais. (CUIDADO EDITORIAL): Transmita a crueza e o pavor por meio de atmosfera opressiva, tensão psicológica e brutalidade estilizada de fantasia sombria — evite violência sexual, sadismo explícito ou descrições anatômicas de gore extremo.'
+      }
+    };
+
+    const CHILD_SAFE_SETTINGS = [
+      { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+      { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_LOW_AND_ABOVE' },
+      { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+      { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_LOW_AND_ABOVE' }
+    ];
+
+    function getActiveCampaignMaturity() {
+      const key = String(state.campaignMaturity || 'padrao');
+      return CAMPAIGN_MATURITY_PROFILES[key] ? key : 'padrao';
+    }
+
+    function updateMaturityBadgeUI() {
+      const badge = document.getElementById('maturityActiveBadge');
+      if (!badge) return;
+      const key = getActiveCampaignMaturity();
+      const prof = CAMPAIGN_MATURITY_PROFILES[key];
+      if (key === 'padrao') {
+        badge.classList.add('hidden');
+      } else {
+        badge.textContent = prof.short;
+        badge.title = `Maturidade ativa: ${prof.label} — clique para alterar`;
+        badge.classList.remove('hidden');
+      }
+    }
+
+    function openMaturityPickerModal() {
+      const cur = getActiveCampaignMaturity();
+      const optsHtml = Object.entries(CAMPAIGN_MATURITY_PROFILES).map(([k, p]) => `
+        <label class="flex items-start gap-2 bg-parchment-50 border ${cur === k ? 'border-crimson-700' : 'border-sepia-400'} rounded p-2 cursor-pointer">
+          <input type="radio" name="quickMaturityRadio" value="${k}" ${cur === k ? 'checked' : ''} class="mt-0.5 accent-red-800" />
+          <div>
+            <div class="font-bold text-sepia-900">${escapeHtml(p.label)}</div>
+            <div class="text-[10px] text-sepia-700">${escapeHtml(p.desc)}</div>
+          </div>
+        </label>
+      `).join('');
+      openModal(
+        '🎭 Maturidade & Tom da Campanha',
+        `<div class="space-y-2 text-xs font-mono">${optsHtml}</div>`,
+        `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+         <button type="button" onclick="applyQuickMaturityChange()" class="btn-crimson px-4 py-1.5 rounded text-xs">Aplicar</button>`
+      );
+    }
+
+    function applyQuickMaturityChange() {
+      const sel = document.querySelector('input[name="quickMaturityRadio"]:checked')?.value || 'padrao';
+      if (!CAMPAIGN_MATURITY_PROFILES[sel]) return;
+      state.campaignMaturity = sel;
+      updateMaturityBadgeUI();
+      saveState();
+      if (isOnlineMode()) {
+        getRoomRef('meta').update({ campaignMaturity: sel, updatedAt: Date.now() }).catch(() => {});
+      }
+      closeModal();
+      showToast(`Tom da campanha ajustado para: ${CAMPAIGN_MATURITY_PROFILES[sel].label}`);
+    }
+
     const PERMISSIVE_SAFETY_SETTINGS = [
       { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
       { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
@@ -14853,16 +15359,22 @@ ${sampleText}`
       const model = overrideModel !== null ? overrideModel : getActiveModel();
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
+      const activeMat = getActiveCampaignMaturity();
+      const activeSafety = (CAMPAIGN_MATURITY_PROFILES[activeMat]?.safetyMode === 'child_safe')
+        ? CHILD_SAFE_SETTINGS
+        : PERMISSIVE_SAFETY_SETTINGS;
+
       const finalPayload = {
         ...payload,
         generationConfig: {
           ...DEFAULT_GENERATION_CONFIG,
           ...(payload.generationConfig || {})
         },
-        safetySettings: PERMISSIVE_SAFETY_SETTINGS
+        safetySettings: activeSafety
       };
 
       let delay = 1000;
+      let didSafetyReframe = false;
 
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
         let res;
@@ -14895,7 +15407,18 @@ ${sampleText}`
           if (text || functionCalls.length > 0) {
             return { text, finishReason, functionCalls, rawCandidate: candidate, usageMetadata: data?.usageMetadata || null };
           }
-          const err = new Error(finishReason ? `A resposta foi bloqueada pelo filtro (${finishReason}).` : 'Resposta vazia da API Gemini.');
+          const isSafetyBlock = /SAFETY|PROHIBITED|BLOCKLIST|OTHER/i.test(String(finishReason || ''));
+          if (isSafetyBlock && !didSafetyReframe && Array.isArray(finalPayload.contents)) {
+            didSafetyReframe = true;
+            const reframeNote = {
+              role: 'user',
+              parts: [{ text: '[NOTA EDITORIAL]: Narre o desfecho desta cena de RPG de fantasia medieval mantendo fidelidade mecânica e tensão dramática, usando foco atmosférico e evitando descrições gráficas explícitas.' }]
+            };
+            finalPayload.contents = [...finalPayload.contents, reframeNote];
+            if (finalPayload.tools) delete finalPayload.tools;
+            continue;
+          }
+          const err = new Error(finishReason ? `A resposta foi bloqueada pelo filtro (${finishReason}). Tente reformular de forma mais atmosférica.` : 'Resposta vazia da API Gemini.');
           err.status = res.status;
           throw err;
         }
@@ -15105,7 +15628,7 @@ Foque em detalhes concretos que um Mestre de RPG possa usar na narração (cicat
       const a = c.attributes;
       const strDisplay = (a.FOR === 18 && c.strExc) ? `18/${c.strExc}` : String(a.FOR);
       const profs = c.proficiencies.map(p => `${p.name} (${p.attr}${fmtSign(p.mod)})`).join(', ');
-      const wpns = c.weapons.map(w => `${w.name} [Bôn ${fmtSign(w.bonus)}, #AT ${w.rof || '1'}, P/M ${w.dmgSM}, G ${w.dmgL}]`).join('; ');
+      const wpns = c.weapons.map(w => { const sp = getWeaponSpecializationBonuses(c, w); return `${w.name}${sp.active ? ' (Esp.)' : ''} [Atq ${fmtSign((parseInt(w.bonus,10)||0)+(sp.active?sp.hit:0))}, #AT ${getEffectiveWeaponRof(c, w)}, P/M ${w.dmgSM}, G ${w.dmgL}]`; }).join('; ');
       const memSpells = c.spells.filter(s => !s.cast).map(s => `${s.circle}º: ${s.name}`).join(', ');
       const conds = Object.entries(c.conditions)
         .filter(([, v]) => v)
@@ -15164,7 +15687,9 @@ Foque em detalhes concretos que um Mestre de RPG possa usar na narração (cicat
       return `Você é um Mestre (Dungeon Master) clássico e experiente de Advanced Dungeons & Dragons 2ª Edição (AD&D 2E), conduzindo uma campanha solo em Português do Brasil (PT-BR), com conhecimento fiel das regras oficiais (referência: AD&D 2nd Edition Wiki — adnd2e.fandom.com) e dos cenários clássicos: Greyhawk, Mystara, Dragonlance, Forgotten Realms, Ravenloft, Planescape, Birthright, Lankhmar e Spelljammer.
 
 DIRETRIZES DE NARRAÇÃO, TOM E REGRAS:
-1. Tom e Atmosfera por Cenário: Fantasia medieval clássica dos anos 90 (sóbria, evocativa, perigosa e tática). Adapte o clima ao cenário ativo:
+1. Maturidade, Tom e Atmosfera por Cenário:
+   - ${CAMPAIGN_MATURITY_PROFILES[getActiveCampaignMaturity()].promptDirective}
+   - Adapte também o clima ao cenário ativo:
    - Ravenloft: horror gótico atmosférico, As Brumas, Domínios do Pavor e Jogadas de Proteção contra Magia/Paralisia para Testes de Medo e Horror quando apropriado.
    - Planescape: Sigil (a Cidade das Portas), os Planos Exteriores, as 15 Facções filosóficas, a presença silenciosa e temida da Dama da Dor, portais que exigem chaves específicas e um toque natural de gíria planar adaptada ao português (sem exagerar). Trate o personagem como um Prime (nativo do Plano Material) ou viajante planar com equipamento clássico.
    - Birthright: Cerilia (especialmente Anuire), fantasia feudal realista, intriga de cortes/baronatos, heranças divinas (Bloodlines) tratadas de forma narrativa e monstros únicos temíveis (Awnsheghlien), mantendo o equipamento medieval padrão.
@@ -15762,6 +16287,160 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
     // =========================================================================
     // 8. RENDERIZAÇÃO DA INTERFACE
     // =========================================================================
+    // ==================== CATÁLOGO & SELETOR DE IDIOMAS (AD&D 2E) ====================
+    const ADND2E_LANGUAGE_CATALOG = [
+      {
+        group: 'Comuns & Semi-Humanos',
+        items: ['Comum', 'Élfico', 'Anão', 'Gnômico', 'Halfling']
+      },
+      {
+        group: 'Humanoides & Monstros',
+        items: ['Orc', 'Goblin', 'Kobold', 'Gnoll', 'Hobgoblin', 'Bugbear', 'Ogro', 'Gigante', 'Homem-Lagarto', 'Troll']
+      },
+      {
+        group: 'Arcanos, Planares & Antigos',
+        items: ['Dracônico', 'Silvestre', 'Subcomum', 'Abissal', 'Infernal', 'Celestial', 'Elemental (Ignan)', 'Elemental (Aquan)', 'Elemental (Auran)', 'Elemental (Terran)']
+      },
+      {
+        group: 'Secretos & de Classe',
+        items: ['Gíria de Ladrão', 'Druídico']
+      }
+    ];
+
+    function parseCharacterLanguages(raw) {
+      const seen = new Set();
+      const out = [];
+      for (const part of String(raw || '').split(/[,;]+/)) {
+        const clean = part.trim();
+        if (!clean) continue;
+        const norm = normalizeText(clean);
+        if (seen.has(norm)) continue;
+        seen.add(norm);
+        out.push(clean);
+      }
+      return out;
+    }
+
+    function setCharacterLanguagesList(list) {
+      const cleanList = parseCharacterLanguages(Array.isArray(list) ? list.join(', ') : String(list || ''));
+      state.character.languages = cleanList.join(', ');
+      renderLanguagesUI();
+      saveState();
+    }
+
+    function renderLanguagesUI() {
+      const c = state.character;
+      const list = parseCharacterLanguages(c.languages || '');
+      const hiddenEl = document.getElementById('charLanguages');
+      if (hiddenEl) hiddenEl.value = list.join(', ');
+
+      const maxLangs = 1 + getIntMods(c.attributes?.INT).langs;
+      const badge = document.getElementById('langsSlotsBadge');
+      if (badge) {
+        badge.textContent = `${list.length}/${maxLangs}`;
+        badge.className = `text-[9.5px] border px-1.5 py-0.5 rounded ${
+          list.length > maxLangs
+            ? 'bg-crimson-100 border-crimson-700 text-crimson-900 font-bold'
+            : 'bg-parchment-200 border-sepia-400 text-sepia-800'
+        }`;
+        badge.title = list.length > maxLangs
+          ? `Acima do limite oficial de INT (${maxLangs} idiomas — 1 base + ${maxLangs - 1} de INT)`
+          : `Idiomas conhecidos: ${list.length} de ${maxLangs} disponíveis (1 base + ${maxLangs - 1} de INT)`;
+      }
+
+      const chipsEl = document.getElementById('charLanguagesChips');
+      if (chipsEl) {
+        if (!list.length) {
+          chipsEl.innerHTML = `<span class="text-[10px] italic text-sepia-600">Nenhum idioma selecionado.</span>`;
+        } else {
+          chipsEl.innerHTML = list.map((lang, idx) => `
+            <span class="inline-flex items-center gap-1 bg-parchment-200/85 border border-sepia-400 text-sepia-900 rounded px-1.5 py-0.5 text-[10.5px]">
+              <span>${escapeHtml(lang)}</span>
+              <button type="button" onclick="removeCharacterLanguage(${idx})" class="text-sepia-500 hover:text-crimson-700 font-bold leading-none" title="Remover ${escapeHtml(lang)}">✕</button>
+            </span>
+          `).join('');
+        }
+      }
+
+      const sel = document.getElementById('langPickerSelect');
+      if (sel) {
+        const knownSet = new Set(list.map(x => normalizeText(x)));
+        const curVal = sel.value;
+        const groupsHtml = ADND2E_LANGUAGE_CATALOG.map(g => {
+          const opts = g.items.map(name => {
+            const known = knownSet.has(normalizeText(name));
+            return `<option value="${escapeHtml(name)}" ${known ? 'disabled' : ''}>${known ? '✓ ' : ''}${escapeHtml(name)}</option>`;
+          }).join('');
+          return `<optgroup label="${escapeHtml(g.group)}">${opts}</optgroup>`;
+        }).join('');
+        sel.innerHTML = `<option value="">+ Escolher idioma AD&amp;D 2E...</option>${groupsHtml}<option value="__other__">✏️ Outro: especifique...</option>`;
+        sel.value = curVal === '__other__' ? '__other__' : '';
+      }
+    }
+
+    function addCharacterLanguageByName(rawName) {
+      const clean = String(rawName || '').replace(/[,;]+/g, ' ').trim();
+      if (!clean) return false;
+      const list = parseCharacterLanguages(state.character.languages || '');
+      if (list.some(l => normalizeText(l) === normalizeText(clean))) {
+        showToast(`Idioma "${clean}" já está na ficha.`);
+        return false;
+      }
+      const maxLangs = 1 + getIntMods(state.character.attributes?.INT).langs;
+      list.push(clean);
+      setCharacterLanguagesList(list);
+      if (list.length > maxLangs) {
+        showToast(`🗣 "${clean}" adicionado (atenção: ${list.length}/${maxLangs} idiomas pela INT).`, true);
+      } else {
+        showToast(`🗣 Idioma "${clean}" adicionado!`);
+      }
+      return true;
+    }
+
+    function handleLanguagePickerChange(val) {
+      const customWrap = document.getElementById('langCustomWrap');
+      const customInput = document.getElementById('langCustomInput');
+      const sel = document.getElementById('langPickerSelect');
+      if (val === '__other__') {
+        if (customWrap) customWrap.classList.remove('hidden');
+        if (customInput) {
+          customInput.value = '';
+          customInput.focus();
+        }
+        return;
+      }
+      if (customWrap) customWrap.classList.add('hidden');
+      if (!val) return;
+      addCharacterLanguageByName(val);
+      if (sel) sel.value = '';
+    }
+
+    function addCustomLanguageFromInput() {
+      const customInput = document.getElementById('langCustomInput');
+      const customWrap = document.getElementById('langCustomWrap');
+      const sel = document.getElementById('langPickerSelect');
+      const val = (customInput?.value || '').trim();
+      if (!val) {
+        showToast('Digite o nome do idioma personalizado.', true);
+        customInput?.focus();
+        return;
+      }
+      const added = addCharacterLanguageByName(val);
+      if (added) {
+        if (customInput) customInput.value = '';
+        if (customWrap) customWrap.classList.add('hidden');
+        if (sel) sel.value = '';
+      }
+    }
+
+    function removeCharacterLanguage(idx) {
+      const list = parseCharacterLanguages(state.character.languages || '');
+      if (idx < 0 || idx >= list.length) return;
+      const removed = list.splice(idx, 1)[0];
+      setCharacterLanguagesList(list);
+      if (removed) showToast(`Idioma "${removed}" removido.`);
+    }
+
     function renderCharacterSheetOnly(preserveFocusedId = null) {
       const c = state.character;
       normalizeCharacterClasses(c);
@@ -15832,13 +16511,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
 
       setField('charAbilities', c.abilities || '');
       setField('charInventory', c.inventory || '');
-      setField('charLanguages', c.languages || 'Comum');
-      const langBadge = document.getElementById('langsSlotsBadge');
-      if (langBadge) {
-        const maxLangs = 1 + getIntMods(c.attributes.INT).langs;
-        const usedLangs = (c.languages || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean).length;
-        langBadge.textContent = `${usedLangs}/${maxLangs}`;
-      }
+      renderLanguagesUI();
       setField('charWeight', parseInt(c.carriedWeight, 10) || 0);
       const descEl = document.getElementById('charDescription');
       if (descEl && document.activeElement !== descEl && preserveFocusedId !== 'charDescription') descEl.value = c.description || '';
@@ -15876,6 +16549,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       document.getElementById('campaignMemory').value = state.campaignMemory;
       document.getElementById('currentChapterInput').value = state.currentChapter;
       updateAiStatusUI();
+      updateMaturityBadgeUI();
       renderGrimoireList();
       renderCompendiumPanel();
       renderSavedHandouts();
@@ -15992,22 +16666,101 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
 
     function renderThiefSkills() {
       const wrap = document.getElementById('thiefSkillsWrap');
-      const isManual = Boolean(state.character.thiefSkillsManual);
-      const topBar = `
-        <div class="flex items-center justify-between gap-2 pb-1.5 mb-1 border-b border-sepia-300/60 text-[10px] font-mono">
-          <span class="${isManual ? 'text-tsrblue-800 font-bold' : 'text-sepia-600'}">${isManual ? '🔒 Distribuição Manual (protegida)' : '🔄 Auto PHB 2E (edite p/ travar)'}</span>
-          ${isManual ? `<button type="button" onclick="resetThiefSkillsToAuto()" class="text-crimson-700 hover:underline font-semibold">↻ Recalcular</button>` : ''}
-        </div>
-      `;
+      if (!wrap) return;
+      const c = state.character;
+      ensureThiefSkillPointsInitialized(c);
+      const { pool, armData, breakdown } = getThiefSkillModifiersBreakdown(c);
+      const hasPool = pool.mode === 'thief' || pool.mode === 'bard';
+
+      let topBar = '';
+      if (hasPool) {
+        const ptsObj = c.thiefSkillPoints || {};
+        const spent = pool.activeKeys.reduce((s, k) => s + Math.max(0, parseInt(ptsObj[k], 10) || 0), 0);
+        const remaining = pool.totalPool - spent;
+        const statusCls = remaining < 0
+          ? 'bg-crimson-100 border-crimson-700 text-crimson-900 font-bold'
+          : (remaining > 0
+              ? 'bg-amber-100 border-amber-700/60 text-amber-900 font-bold'
+              : 'bg-moss-100 border-moss-700/50 text-moss-800 font-bold');
+        const remText = remaining < 0
+          ? `Excedeu ${Math.abs(remaining)} pts!`
+          : (remaining > 0 ? `Restam ${remaining} pts` : 'Todos distribuídos ✓');
+        const armorWarn = !armData.thiefAllowed
+          ? `<div class="text-[9.5px] text-crimson-800 bg-crimson-100/80 border border-crimson-700/40 rounded px-1.5 py-0.5 leading-snug">⚠️ ${escapeHtml(armData.name)} impede habilidades de ${escapeHtml(pool.className)} no AD&amp;D 2E (use Sem Armadura, Couro, Couro Batido ou Cota Élfica).</div>`
+          : '';
+        topBar = `
+          <div class="pb-1.5 mb-1.5 border-b border-sepia-300/70 space-y-1.5 text-[10px] font-mono">
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <span class="px-1.5 py-0.5 rounded border ${statusCls}">🎯 ${spent}/${pool.totalPool} pts • ${remText}</span>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="clearThiefSkillPoints()" class="btn-bronze px-1.5 py-0.5 rounded text-[9.5px]" title="Zerar pontos distribuídos para montar do zero">Zerar</button>
+                <button type="button" onclick="resetThiefSkillsToAuto()" class="btn-tsrblue px-1.5 py-0.5 rounded text-[9.5px]" title="Auto-distribuir todos os pontos seguindo proporção clássica PHB 2E">✨ Auto</button>
+              </div>
+            </div>
+            <div class="text-[9.5px] text-sepia-700 flex flex-wrap gap-x-2">
+              <span>${escapeHtml(pool.className)} Nv.${pool.level} (máx +${pool.maxPerSkill}/perícia)</span>
+              <span>• ${escapeHtml(c.race)} • DES ${c.attributes.DES} • ${escapeHtml(armData.name)}</span>
+            </div>
+            ${armorWarn}
+          </div>
+        `;
+      } else {
+        const isManual = Boolean(c.thiefSkillsManual);
+        topBar = `
+          <div class="flex items-center justify-between gap-2 pb-1.5 mb-1 border-b border-sepia-300/60 text-[10px] font-mono">
+            <span class="text-sepia-700">${pool.mode === 'ranger' ? `🌲 Furtividade Ranger Nv.${pool.level} (${escapeHtml(c.race)} • ${escapeHtml(armData.name)})` : `Base PHB (${escapeHtml(c.race)} • DES ${c.attributes.DES} • ${escapeHtml(armData.name)})`}</span>
+            ${isManual ? `<button type="button" onclick="resetThiefSkillsToAuto()" class="text-crimson-700 hover:underline font-semibold">↻ Auto</button>` : ''}
+          </div>
+        `;
+      }
+
       wrap.innerHTML = topBar + THIEF_SKILL_LABELS.map(t => {
-        const val = state.character.thiefSkills[t.key] || 0;
+        const b = breakdown[t.key] || { base: 0, raceMod: 0, dexMod: 0, armorMod: 0, inactive: false };
+        const finalVal = c.thiefSkills[t.key] || 0;
+        if (hasPool) {
+          if (b.inactive) {
+            return `
+              <div class="flex items-center justify-between gap-2 text-[11px] font-mono py-0.5 border-b border-sepia-300/30 opacity-45">
+                <span class="truncate">${t.name}</span>
+                <span class="text-[10px] text-sepia-500">—</span>
+              </div>
+            `;
+          }
+          const alloc = Math.max(0, parseInt(c.thiefSkillPoints?.[t.key], 10) || 0);
+          const modChips = [`Base ${b.base}`];
+          if (b.raceMod) modChips.push(`Raça ${fmtSign(b.raceMod)}`);
+          if (b.dexMod) modChips.push(`DES ${fmtSign(b.dexMod)}`);
+          if (b.armorMod) modChips.push(`Arm ${fmtSign(b.armorMod)}`);
+          const overCap = alloc > pool.maxPerSkill;
+          return `
+            <div class="py-1 border-b border-sepia-300/40 last:border-0 font-mono space-y-0.5">
+              <div class="flex items-center justify-between gap-1 text-xs">
+                <button type="button" onclick="executeThiefRoll('${t.key}', 0, shouldAutoSendManualRoll())" class="text-left flex-1 truncate hover:text-crimson-700 font-medium" title="Rolar 1d100 ≤ ${finalVal}%">
+                  🎲 ${t.name}
+                </button>
+                <div class="flex items-center gap-0.5 shrink-0">
+                  <button type="button" onclick="adjustThiefSkillPoints('${t.key}', -5)" class="w-5 h-5 rounded btn-bronze text-[10px] font-bold leading-none" title="-5 pontos">-5</button>
+                  <input type="number" min="0" max="95" value="${alloc}" onchange="setThiefSkillPoints('${t.key}', this.value)" class="input-parchment w-10 text-center text-[11px] font-bold rounded py-0.5 ${overCap ? 'border-crimson-700 text-crimson-800' : ''}" title="Pontos distribuídos nesta perícia (máx ${pool.maxPerSkill})" />
+                  <button type="button" onclick="adjustThiefSkillPoints('${t.key}', 5)" class="w-5 h-5 rounded btn-bronze text-[10px] font-bold leading-none" title="+5 pontos">+5</button>
+                  <span class="ml-1 min-w-[34px] text-right font-bold text-tsrblue-800 bg-tsrblue-100 px-1 py-0.5 rounded text-[11px]" title="Total efetivo (Base + Raça + DES + Armadura + Pontos)">${finalVal}%</span>
+                </div>
+              </div>
+              <div class="text-[9px] text-sepia-600 pl-4">${modChips.join(' • ')}${overCap ? ` • <span class="text-crimson-700 font-bold">Máx +${pool.maxPerSkill}</span>` : ''}</div>
+            </div>
+          `;
+        }
+
+        const modChips = [];
+        if (b.raceMod) modChips.push(`Raça ${fmtSign(b.raceMod)}`);
+        if (b.dexMod) modChips.push(`DES ${fmtSign(b.dexMod)}`);
+        if (b.armorMod) modChips.push(`Arm ${fmtSign(b.armorMod)}`);
         return `
           <div class="flex items-center justify-between gap-2 text-xs font-mono py-0.5 border-b border-sepia-300/40 last:border-0">
-            <button onclick="executeThiefRoll('${t.key}', 0, shouldAutoSendManualRoll())" class="text-left flex-1 truncate hover:text-crimson-700">
-              🎲 ${t.name}
+            <button type="button" onclick="executeThiefRoll('${t.key}', 0, shouldAutoSendManualRoll())" class="text-left flex-1 truncate hover:text-crimson-700">
+              🎲 ${t.name}${modChips.length ? ` <span class="text-[9px] text-sepia-600">(${modChips.join(', ')})</span>` : ''}
             </button>
             <div class="flex items-center gap-1">
-              <input type="number" min="0" max="99" value="${val}" onchange="updateThiefSkill('${t.key}', this.value)" class="input-parchment w-12 text-center text-xs font-bold rounded py-0.5" />
+              <input type="number" min="0" max="99" value="${finalVal}" onchange="updateThiefSkill('${t.key}', this.value)" class="input-parchment w-12 text-center text-xs font-bold rounded py-0.5" />
               <span class="text-[10px] text-sepia-700">%</span>
             </div>
           </div>
@@ -16025,11 +16778,24 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         const safeName = w.name.replace(/'/g, "\\'");
         const safeSM = w.dmgSM.replace(/'/g, "\\'");
         const safeL = w.dmgL.replace(/'/g, "\\'");
-        const dmgB = getEffectiveWeaponDmgBonus(w);
+        const c = state.character;
+        const spec = getWeaponSpecializationBonuses(c, w);
+        const effRof = getEffectiveWeaponRof(c, w);
+        const hitTot = (parseInt(w.bonus, 10) || 0) + (spec.active ? spec.hit : 0);
+        const dmgB = getEffectiveWeaponDmgBonus(w) + (spec.active ? spec.dmg : 0);
+        const ammo = getWeaponAmmoInfo(w, c);
         const nonProfBadge = w.proficient === false
-          ? `<span class="text-[9px] bg-amber-100 border border-amber-700/50 text-amber-900 px-1 rounded ml-1" title="Penalidade de não-proficiência (${getNonProficiencyPenalty(state.character)})">Não-Prof</span>`
+          ? `<span class="text-[9px] bg-amber-100 border border-amber-700/50 text-amber-900 px-1 rounded ml-1" title="Penalidade de não-proficiência (${getNonProficiencyPenalty(c)})">Não-Prof</span>`
           : '';
-        const restrMsg = checkWeaponClassRestriction(state.character, w.name);
+        const specBadge = spec.active
+          ? `<span class="text-[9px] bg-crimson-100 border border-crimson-700/50 text-crimson-900 px-1 rounded ml-1 font-bold" title="${escapeHtml(spec.note)}">⭐ Esp.</span>`
+          : '';
+        const ammoBadge = ammo.type !== 'none'
+          ? (ammo.isSelf
+              ? `<span class="inline-flex items-center gap-0.5 text-[9.5px] ml-1 ${ammo.qty <= 0 ? 'text-crimson-700 font-bold' : 'text-tsrblue-800'}">${ammo.icon}${ammo.qty}<button type="button" onclick="adjustWeaponSelfAmmo(${idx}, -1)" class="px-1 rounded bg-parchment-200 border border-sepia-400 text-[9px] leading-tight">-</button><button type="button" onclick="adjustWeaponSelfAmmo(${idx}, 1)" class="px-1 rounded bg-parchment-200 border border-sepia-400 text-[9px] leading-tight">+</button></span>`
+              : `<span class="text-[9px] px-1 rounded ml-1 border ${ammo.qty <= 0 ? 'bg-crimson-100 border-crimson-700/50 text-crimson-800 font-bold' : 'bg-tsrblue-100/70 border-tsrblue-700/30 text-tsrblue-800'}" title="Munição vinculada: ${ammo.label}">${ammo.icon} ${ammo.qty}</span>`)
+          : '';
+        const restrMsg = checkWeaponClassRestriction(c, w.name);
         const restrHtml = restrMsg
           ? `<div class="text-[9.5px] text-crimson-800 bg-crimson-100/80 border border-crimson-700/30 rounded px-1.5 py-0.5 leading-tight">⚠️ ${escapeHtml(restrMsg)}</div>`
           : '';
@@ -16037,8 +16803,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           <div class="bg-parchment-50 border border-sepia-400/80 rounded p-2 space-y-1.5 font-mono">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0">
-                <div class="text-xs font-bold text-sepia-900 truncate">${escapeHtml(w.name)}${nonProfBadge}</div>
-                <div class="text-[10px] text-sepia-700">${w.type === 'ranged' ? 'Dist.' : 'Corpo'} • #AT ${escapeHtml(w.rof || '1')} • Atq ${fmtSign(w.bonus)}${dmgB ? ` / Dano ${fmtSign(dmgB)}` : ''} • P/M ${escapeHtml(w.dmgSM)} • G ${escapeHtml(w.dmgL)}</div>
+                <div class="text-xs font-bold text-sepia-900 flex flex-wrap items-center">${escapeHtml(w.name)}${specBadge}${nonProfBadge}${ammoBadge}</div>
+                <div class="text-[10px] text-sepia-700">${w.type === 'ranged' ? 'Dist.' : 'Corpo'} • #AT ${escapeHtml(effRof)} • Atq ${fmtSign(hitTot)}${dmgB ? ` / Dano ${fmtSign(dmgB)}` : ''} • P/M ${escapeHtml(w.dmgSM)} • G ${escapeHtml(w.dmgL)}</div>
               </div>
               <div class="flex items-center gap-0.5 shrink-0">
                 <button onclick="openEditWeaponModal(${idx})" class="text-[10px] text-tsrblue-700 hover:underline px-0.5" title="Editar arma">✏️</button>
@@ -16047,7 +16813,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
             </div>
             ${restrHtml}
             <div class="grid grid-cols-3 gap-1">
-              <button onclick="attackWithWeaponIdx(${idx})" class="btn-crimson py-1 rounded text-[10px]">⚔ Atacar${w.rof && w.rof !== '1' ? ` (${escapeHtml(w.rof)})` : ''}</button>
+              <button onclick="attackWithWeaponIdx(${idx})" class="btn-crimson py-1 rounded text-[10px]">⚔ Atacar${effRof && effRof !== '1' ? ` (${escapeHtml(effRof)})` : ''}</button>
               <button onclick="executeWeaponDamage('${safeName}', '${safeSM}', 'P/M', '${w.type}', true, ${dmgB})" class="btn-bronze py-1 rounded text-[10px]">🩸 P/M</button>
               <button onclick="executeWeaponDamage('${safeName}', '${safeL}', 'G', '${w.type}', true, ${dmgB})" class="btn-bronze py-1 rounded text-[10px]">🩸 G</button>
             </div>
@@ -16076,6 +16842,11 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       const tradSel = document.getElementById('newSpellTradition');
       const det = computeCombinedSpellSlotsDetailed(c);
       const slots = c.spellSlots || det.total;
+      const nonCasterBanner = document.getElementById('nonCasterSpellsBanner');
+      if (nonCasterBanner) {
+        const hasAnyMagic = slots.some(v => v > 0) || (c.spells || []).length > 0;
+        nonCasterBanner.classList.toggle('hidden', hasAnyMagic);
+      }
 
       if (splitBox && tradSel) {
         if (det.hasArcane && det.hasDivine) {
@@ -17167,13 +17938,61 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       saveState();
     }
 
-    function resetThiefSkillsToAuto() {
-      state.character.thiefSkillsManual = false;
-      state.character.thiefSkills = computeCombinedThiefSkills(state.character);
+    function setThiefSkillPoints(key, rawVal) {
+      const c = state.character;
+      ensureThiefSkillPointsInitialized(c);
+      const pool = getThiefPointPoolInfo(c);
+      if (!c.thiefSkillPoints) c.thiefSkillPoints = {};
+      const parsed = Math.max(0, Math.min(95, parseInt(rawVal, 10) || 0));
+      c.thiefSkillPoints[key] = parsed;
+      c.thiefSkillsManual = true;
+      c.thiefSkills = computeCombinedThiefSkills(c);
       renderThiefSkills();
       renderRollerSelect();
       saveState();
-      showToast('↻ Habilidades de Ladrão / Furtividade recalculadas pelas tabelas PHB 2E.');
+      if (pool.maxPerSkill > 0 && parsed > pool.maxPerSkill) {
+        showToast(`Aviso PHB 2E: o teto oficial por perícia no Nv.${pool.level} é +${pool.maxPerSkill} pts.`, true);
+      }
+    }
+
+    function adjustThiefSkillPoints(key, delta) {
+      const c = state.character;
+      ensureThiefSkillPointsInitialized(c);
+      const cur = Math.max(0, parseInt(c.thiefSkillPoints?.[key], 10) || 0);
+      const pool = getThiefPointPoolInfo(c);
+      const spentOther = pool.activeKeys.reduce((s, k) => k === key ? s : s + Math.max(0, parseInt(c.thiefSkillPoints?.[k], 10) || 0), 0);
+      const maxAllowedByPool = Math.max(cur, pool.totalPool - spentOther);
+      const maxCap = pool.maxPerSkill > 0 ? Math.min(pool.maxPerSkill, maxAllowedByPool) : 95;
+      let next = cur + delta;
+      if (delta > 0 && next > maxCap) next = maxCap;
+      if (next < 0) next = 0;
+      setThiefSkillPoints(key, next);
+    }
+
+    function clearThiefSkillPoints() {
+      const c = state.character;
+      c.thiefSkillPoints = {
+        pickPockets: 0, openLocks: 0, findTraps: 0, moveSilently: 0,
+        hideShadows: 0, detectNoise: 0, climbWalls: 0, readLanguages: 0
+      };
+      c.thiefSkillsManual = true;
+      c.thiefSkills = computeCombinedThiefSkills(c);
+      renderThiefSkills();
+      renderRollerSelect();
+      saveState();
+      const pool = getThiefPointPoolInfo(c);
+      showToast(`Pontos zerados! Você tem ${pool.totalPool} pts livres para distribuir.`);
+    }
+
+    function resetThiefSkillsToAuto() {
+      const c = state.character;
+      c.thiefSkillsManual = false;
+      c.thiefSkillPoints = buildDefaultThiefPointsForChar(c);
+      c.thiefSkills = computeCombinedThiefSkills(c);
+      renderThiefSkills();
+      renderRollerSelect();
+      saveState();
+      showToast('↻ Pontos e percentuais de Ladrão recalculados pelas tabelas PHB 2E.');
     }
 
     function removeWeapon(idx) {
@@ -17803,11 +18622,19 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
                </select>
              </div>
              <div>
-               <label class="block text-[10px] font-bold text-sepia-800 uppercase mb-1">Gancho Personalizado (Opcional)</label>
-               <input id="adventureCustomHook" type="text" placeholder="Ex: acordo preso numa cela sem armas..." class="input-parchment w-full rounded px-2 py-1 text-xs" />
+               <label class="block text-[10px] font-bold text-tsrblue-800 uppercase mb-1">Maturidade / Público</label>
+               <select id="adventureMaturity" class="input-parchment w-full rounded px-2 py-1 text-xs">
+                 ${Object.entries(CAMPAIGN_MATURITY_PROFILES).map(([k, p]) =>
+                   `<option value="${k}" ${getActiveCampaignMaturity() === k ? 'selected' : ''}>${escapeHtml(p.label)}</option>`
+                 ).join('')}
+               </select>
              </div>
            </div>
-           <p class="text-[10px] text-sepia-600 leading-snug">No modo <strong>Aleatório</strong>, o app sorteia local, clima, incidente e complicação — sem depender de cartas ou tavernas em toda abertura.</p>
+           <div>
+             <label class="block text-[10px] font-bold text-sepia-800 uppercase mb-1">Gancho Personalizado (Opcional)</label>
+             <input id="adventureCustomHook" type="text" placeholder="Ex: acordo preso numa cela sem armas..." class="input-parchment w-full rounded px-2 py-1 text-xs" />
+           </div>
+           <p class="text-[10px] text-sepia-600 leading-snug">No modo <strong>Aleatório</strong>, o app sorteia local, clima, incidente e complicação; a <strong>Maturidade</strong> adapta o tom e a narrativa ao público escolhido.</p>
          </div>
 
          <div class="space-y-1.5 pt-1 font-mono max-h-[46vh] overflow-y-auto pr-1">
@@ -17849,7 +18676,12 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
 
     function startAdventure(mode) {
       const styleChoice = document.getElementById('adventureOpeningStyle')?.value || 'random';
+      const maturityChoice = document.getElementById('adventureMaturity')?.value || state.campaignMaturity || 'padrao';
       const customHook = (document.getElementById('adventureCustomHook')?.value || '').trim();
+      if (CAMPAIGN_MATURITY_PROFILES[maturityChoice]) {
+        state.campaignMaturity = maturityChoice;
+        updateMaturityBadgeUI();
+      }
       closeModal();
 
       // Zera estado de combate e efeitos de aventuras anteriores (evita monstros antigos fantasma)
@@ -17886,7 +18718,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         const grimoirePrompt = `Inicie a sessão seguindo fielmente o módulo carregado no Grimório${state.currentChapter ? ` (começando em: ${state.currentChapter})` : ''}.${customPart}\nApresente a cena inicial de forma evocativa e sensorial; inclua [HANDOUT] apenas se o próprio módulo exigir um documento logo na abertura. Encerre perguntando o que ${c.name} faz.`;
         const displayMsg = `📚 Iniciar aventura pelo módulo do Grimório${state.currentChapter ? ` (${state.currentChapter})` : ''}${customHook ? `\nGancho: ${customHook}` : ''}`;
         if (isOnlineMode()) {
-          getRoomRef('meta').update({ activeSetting: state.activeSetting || '', updatedAt: Date.now() });
+          getRoomRef('meta').update({ activeSetting: state.activeSetting || '', campaignMaturity: state.campaignMaturity || 'padrao', updatedAt: Date.now() });
           executeGeminiForRoom(grimoirePrompt, displayMsg, true);
         } else {
           sendToKeeper(grimoirePrompt, false, displayMsg);
@@ -17920,9 +18752,12 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       promptParts.push(`Descreva a cena em 2 a 3 parágrafos sensoriais no tom clássico dos anos 90. Se a cena inicial já começar com inimigos hostis cercando, emboscando ou prontos para atacar, inclua OBRIGATORIAMENTE no final a tag [COMBATE: Rodada 1 | Inimigos: Nome1 (CA X), Nome2 (CA Y)] para o app sortear a iniciativa e abrir o menu tático. Caso seja uma cena pacífica/exploratória sem combate imediato, pare perguntando o que ${c.name} faz sem tags de rolagem.`);
 
       const fullPrompt = promptParts.filter(Boolean).join('\n');
+      const matShort = getActiveCampaignMaturity() !== 'padrao'
+        ? ` • ${CAMPAIGN_MATURITY_PROFILES[getActiveCampaignMaturity()].short}`
+        : '';
       const displayMsg = seed.customHook
-        ? `🗺 Nova Aventura — ${settingLabel}\nGancho personalizado: ${seed.customHook}`
-        : `🗺 Nova Aventura — ${settingLabel}\nAbertura sorteada: ${seed.styleLabel}`;
+        ? `🗺 Nova Aventura — ${settingLabel}${matShort}\nGancho personalizado: ${seed.customHook}`
+        : `🗺 Nova Aventura — ${settingLabel}${matShort}\nAbertura sorteada: ${seed.styleLabel}`;
 
       if (isOnlineMode()) {
         const partyNames = getPartyPlayerEntries().map(([, p]) => p?.character?.name).filter(Boolean).join(', ') || c.name;
@@ -17930,7 +18765,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           'Inicie uma nova aventura solo de AD&D 2ª Edição',
           `Inicie uma nova aventura multiplayer em grupo (Play-by-Post) de AD&D 2ª Edição para o grupo (${partyNames})`
         );
-        getRoomRef('meta').update({ activeSetting: state.activeSetting || '', updatedAt: Date.now() });
+        getRoomRef('meta').update({ activeSetting: state.activeSetting || '', campaignMaturity: state.campaignMaturity || 'padrao', updatedAt: Date.now() });
         executeGeminiForRoom(mpOpeningPrompt, displayMsg, true);
       } else {
         sendToKeeper(fullPrompt, false, displayMsg);
@@ -18529,6 +19364,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         pinnedMonsters: state.pinnedMonsters,
         autoSyncSheet: state.autoSyncSheet,
         activeSetting: state.activeSetting,
+        campaignMaturity: state.campaignMaturity || 'padrao',
         agentsConfig: state.agentsConfig,
         activeEffects: state.activeEffects || [],
         combatTracker: state.combatTracker || { active: false, round: 0, enemies: [] },
@@ -18594,7 +19430,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
               handouts: state.handouts,
               campaignMemory: state.campaignMemory,
               currentChapter: state.currentChapter,
-              activeSetting: state.activeSetting
+              activeSetting: state.activeSetting,
+              campaignMaturity: state.campaignMaturity || 'padrao'
             };
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           character: state.character,
@@ -18606,6 +19443,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           pinnedMonsters: state.pinnedMonsters,
           autoSyncSheet: state.autoSyncSheet,
           activeSetting: soloData.activeSetting,
+          campaignMaturity: soloData.campaignMaturity || state.campaignMaturity || 'padrao',
           agentsConfig: state.agentsConfig,
           activeEffects: isOnlineMode() && mpState.soloSnapshot ? (mpState.soloSnapshot.activeEffects || []) : (state.activeEffects || []),
           combatTracker: isOnlineMode() && mpState.soloSnapshot ? (mpState.soloSnapshot.combatTracker || { active: false, round: 0, enemies: [] }) : (state.combatTracker || { active: false, round: 0, enemies: [] }),
@@ -18641,6 +19479,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         if (Array.isArray(parsed.pinnedMonsters)) state.pinnedMonsters = parsed.pinnedMonsters;
         if (typeof parsed.autoSyncSheet === 'boolean') state.autoSyncSheet = parsed.autoSyncSheet;
         if (typeof parsed.activeSetting === 'string') state.activeSetting = parsed.activeSetting;
+        if (typeof parsed.campaignMaturity === 'string' && CAMPAIGN_MATURITY_PROFILES[parsed.campaignMaturity]) state.campaignMaturity = parsed.campaignMaturity;
         if (parsed.agentsConfig && typeof parsed.agentsConfig === 'object') {
           state.agentsConfig = { scribeEnabled: true, chronicleEnabled: true, ...parsed.agentsConfig };
         }
@@ -18677,7 +19516,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           <div class="grid grid-cols-12 gap-1.5">
             <div class="col-span-6">
               <label class="block text-[10px] text-sepia-700 uppercase mb-0.5">Tipo</label>
-              <select id="editWpnType" class="input-parchment w-full rounded px-1.5 py-1 text-xs">
+              <select id="editWpnType" onchange="syncWeaponFormAmmoRow('editWpn')" class="input-parchment w-full rounded px-1.5 py-1 text-xs">
                 <option value="melee" ${w.type !== 'ranged' ? 'selected' : ''}>Corpo (FOR)</option>
                 <option value="ranged" ${w.type === 'ranged' ? 'selected' : ''}>Distância (DES)</option>
               </select>
@@ -18697,10 +19536,28 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
             <div><label class="block text-[9.5px] text-sepia-700 uppercase mb-0.5">#AT</label><input id="editWpnRof" type="text" value="${escapeHtml(w.rof || '1')}" class="input-parchment w-full rounded px-1.5 py-1 text-xs text-center" /></div>
             <div><label class="block text-[9.5px] text-sepia-700 uppercase mb-0.5">FV</label><input id="editWpnSpeed" type="number" min="1" max="15" value="${parseInt(w.speed, 10) || 5}" class="input-parchment w-full rounded px-1.5 py-1 text-xs text-center" /></div>
           </div>
-          <label class="flex items-center gap-1.5 text-xs text-sepia-800 cursor-pointer">
-            <input id="editWpnProficient" type="checkbox" ${w.proficient !== false ? 'checked' : ''} class="accent-red-800" />
-            <span>Proficiente com esta arma</span>
-          </label>
+          <div id="editWpnAmmoRow" class="${w.type === 'ranged' ? '' : 'hidden'} grid grid-cols-12 gap-1.5 items-center">
+            <select id="editWpnAmmoType" onchange="syncWeaponFormAmmoRow('editWpn')" class="col-span-8 input-parchment rounded px-1.5 py-1 text-[11px]">
+              <option value="auto" ${(!w.ammoType || w.ammoType === 'auto') ? 'selected' : ''}>🎯 Munição: Automática (pelo nome)</option>
+              <option value="arrows" ${w.ammoType === 'arrows' ? 'selected' : ''}>🏹 Flechas (Arcos)</option>
+              <option value="bolts" ${w.ammoType === 'bolts' ? 'selected' : ''}>🎯 Virotes (Bestas)</option>
+              <option value="bullets" ${w.ammoType === 'bullets' ? 'selected' : ''}>🪨 Pedras / Balotes (Fundas)</option>
+              <option value="self" ${w.ammoType === 'self' ? 'selected' : ''}>🗡 Arremesso (qtd. própria)</option>
+              <option value="none" ${w.ammoType === 'none' ? 'selected' : ''}>Sem munição</option>
+            </select>
+            <input id="editWpnAmmoQty" type="number" min="0" max="99" value="${w.ammoQty !== undefined && w.ammoQty !== null ? (parseInt(w.ammoQty, 10) || 0) : 6}" placeholder="Qtd" class="${(w.ammoType === 'self' || ((!w.ammoType || w.ammoType === 'auto') && inferWeaponAmmoType(w.name, w.type) === 'self')) ? '' : 'hidden'} col-span-4 input-parchment rounded px-1.5 py-1 text-xs text-center font-bold" />
+          </div>
+          <div class="flex flex-wrap items-center gap-3 pt-0.5">
+            <label class="flex items-center gap-1.5 text-xs text-sepia-800 cursor-pointer">
+              <input id="editWpnProficient" type="checkbox" ${w.proficient !== false ? 'checked' : ''} onchange="syncWeaponSpecCheckbox('editWpn')" class="accent-red-800" />
+              <span>Proficiente</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-xs text-crimson-800 font-semibold cursor-pointer">
+              <input id="editWpnSpecialized" type="checkbox" ${w.specialized ? 'checked' : ''} ${w.proficient === false ? 'disabled' : ''} onchange="syncWeaponSpecCheckbox('editWpn')" class="accent-red-800" />
+              <span>⭐ Especializado (+1/+2, #AT)</span>
+            </label>
+          </div>
+          <div id="editWpnSpecHint" class="hidden text-[10px] text-amber-900 bg-amber-100/80 border border-amber-700/40 rounded px-2 py-1 leading-snug"></div>
         </div>
       `;
       openModal(
@@ -18709,6 +19566,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
          <button type="button" onclick="saveEditedWeapon(${idx})" class="btn-crimson px-4 py-1.5 rounded text-xs">Salvar</button>`
       );
+      syncWeaponSpecCheckbox('editWpn');
     }
 
     function saveEditedWeapon(idx) {
@@ -18716,16 +19574,24 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       if (!w) { closeModal(); return; }
       const name = (document.getElementById('editWpnName')?.value || '').trim();
       if (!name) { showToast('Informe o nome da arma.', true); return; }
+      const type = document.getElementById('editWpnType')?.value || 'melee';
+      const proficient = Boolean(document.getElementById('editWpnProficient')?.checked);
+      const specialized = proficient && Boolean(document.getElementById('editWpnSpecialized')?.checked);
+      const ammoType = type === 'ranged' ? (document.getElementById('editWpnAmmoType')?.value || 'auto') : 'none';
+      const ammoQty = parseInt(document.getElementById('editWpnAmmoQty')?.value, 10);
       state.character.weapons[idx] = {
         name,
-        type: document.getElementById('editWpnType')?.value || 'melee',
+        type,
         bonus: parseInt(document.getElementById('editWpnBonus')?.value, 10) || 0,
         dmgBonus: parseInt(document.getElementById('editWpnDmgBonus')?.value, 10) || 0,
         dmgSM: (document.getElementById('editWpnDmgSM')?.value || '1d6').trim(),
         dmgL: (document.getElementById('editWpnDmgL')?.value || '1d6').trim(),
         rof: (document.getElementById('editWpnRof')?.value || '1').trim(),
         speed: parseInt(document.getElementById('editWpnSpeed')?.value, 10) || 5,
-        proficient: Boolean(document.getElementById('editWpnProficient')?.checked)
+        proficient,
+        specialized,
+        ammoType,
+        ammoQty: isNaN(ammoQty) ? 6 : Math.max(0, ammoQty)
       };
       if (state.autoSyncSheet !== false) regenerateCharAbilities(false);
       renderWeapons();
@@ -19530,8 +20396,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       document.querySelectorAll('.sheet-tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const tab = btn.dataset.sheetTab;
-          ['stats', 'skills', 'gear', 'notes'].forEach(t => {
-            document.getElementById(`sheet-tab-${t}`).classList.toggle('hidden', t !== tab);
+          ['stats', 'skills', 'gear', 'spells', 'notes'].forEach(t => {
+            document.getElementById(`sheet-tab-${t}`)?.classList.toggle('hidden', t !== tab);
           });
           document.querySelectorAll('.sheet-tab-btn').forEach(b => {
             b.classList.remove('text-crimson-800', 'border-crimson-700', 'bg-parchment-100');
@@ -19688,15 +20554,11 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         const preset = findWeaponInCatalog(e.target.value);
         if (preset) applyWeaponPreset(preset.name, 'wpn');
       });
-      document.getElementById('charLanguages')?.addEventListener('input', e => {
-        state.character.languages = e.target.value;
-        const langBadge = document.getElementById('langsSlotsBadge');
-        if (langBadge) {
-          const maxL = 1 + getIntMods(state.character.attributes.INT).langs;
-          const usedL = (e.target.value || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean).length;
-          langBadge.textContent = `${usedL}/${maxL}`;
+      document.getElementById('langCustomInput')?.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addCustomLanguageFromInput();
         }
-        saveState();
       });
       document.getElementById('charWeight')?.addEventListener('change', e => {
         state.character.carriedWeight = Math.max(0, parseInt(e.target.value, 10) || 0);
@@ -19729,11 +20591,19 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         const rof = document.getElementById('wpnRof')?.value.trim() || '1';
         const speed = parseInt(document.getElementById('wpnSpeed').value, 10) || 5;
         const proficient = document.getElementById('wpnProficient') ? document.getElementById('wpnProficient').checked : true;
+        const specialized = proficient && Boolean(document.getElementById('wpnSpecialized')?.checked);
+        const ammoType = type === 'ranged' ? (document.getElementById('wpnAmmoType')?.value || 'auto') : 'none';
+        const ammoQtyRaw = parseInt(document.getElementById('wpnAmmoQty')?.value, 10);
+        const ammoQty = isNaN(ammoQtyRaw) ? 6 : Math.max(0, ammoQtyRaw);
         if (!name) return;
         const finalDmgBonus = (dmgBonus === 0 && bonus > 0 && !/[+-]\d+\s*$/.test(dmgSM)) ? bonus : dmgBonus;
-        state.character.weapons.push({ name, type, bonus, dmgBonus: finalDmgBonus, dmgSM, dmgL, rof, speed, proficient });
+        state.character.weapons.push({ name, type, bonus, dmgBonus: finalDmgBonus, dmgSM, dmgL, rof, speed, proficient, specialized, ammoType, ammoQty });
         document.getElementById('wpnName').value = '';
         if (document.getElementById('wpnDmgBonus')) document.getElementById('wpnDmgBonus').value = '0';
+        if (document.getElementById('wpnSpecialized')) document.getElementById('wpnSpecialized').checked = false;
+        if (document.getElementById('wpnAmmoType')) document.getElementById('wpnAmmoType').value = 'auto';
+        syncWeaponFormAmmoRow('wpn');
+        syncWeaponSpecCheckbox('wpn');
         document.getElementById('addWeaponForm').classList.add('hidden');
         if (state.autoSyncSheet !== false) regenerateCharAbilities(false);
         renderWeapons();
@@ -19929,6 +20799,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           if (Array.isArray(parsed.pinnedMonsters)) state.pinnedMonsters = parsed.pinnedMonsters;
           if (typeof parsed.autoSyncSheet === 'boolean') state.autoSyncSheet = parsed.autoSyncSheet;
           if (typeof parsed.activeSetting === 'string') state.activeSetting = parsed.activeSetting;
+          if (typeof parsed.campaignMaturity === 'string' && CAMPAIGN_MATURITY_PROFILES[parsed.campaignMaturity]) state.campaignMaturity = parsed.campaignMaturity;
           if (parsed.agentsConfig && typeof parsed.agentsConfig === 'object') {
             state.agentsConfig = { scribeEnabled: true, scribeSmartSkip: true, chronicleEnabled: true, ...parsed.agentsConfig };
           }

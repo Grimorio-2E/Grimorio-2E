@@ -4652,7 +4652,7 @@
       const txt = String(userText || '').trim();
       if (/^\[(?:TURNO DOS INIMIGOS|INICIATIVA AUTOMÁTICA)/i.test(txt)) return 'enemies_acted';
       if (/^\[(?:JOGADA DE PROTEÇÃO|TESTE AD&D 2E|HABILIDADE DE LADRÃO|CHOQUE SISTÊMICO|REAÇÃO|MORAL)/i.test(txt)) return 'keep_mid_round';
-      if (tr.phase === 'player_turn') return 'finish_round';
+      if (tr.phase === 'player_turn' || tr.phase === 'enemies_turn') return 'finish_round';
       return null;
     }
 
@@ -4921,13 +4921,14 @@
         if (!target) target = enemies.find(e => enemyNameMatchScore(e.name, upd.name) >= 60);
         if (!target) continue; // Não cria fantasmas que não estão na lista ativa da cena
         const dmg = parseInt(upd.damageTaken, 10) || 0;
-        if (dmg > 0) {
-          target.hp = Math.max(0, (target.hp || target.hpMax || 1) - dmg);
-          changed = true;
-        }
-        if (upd.defeated === true || target.hp <= 0) {
+        if (upd.defeated === true) {
           target.hp = 0;
           target.defeated = true;
+          changed = true;
+        } else if (dmg > 0) {
+          // Respeita a autoridade do Mestre: se o inimigo foi narrado VIVO, PV estimado local nunca cai abaixo de 1
+          target.hp = Math.max(1, (target.hp || target.hpMax || 1) - dmg);
+          target.defeated = false;
           changed = true;
         }
       }
@@ -5038,7 +5039,8 @@ Regras:
 - conditions só pode conter chaves entre poisoned, paralyzed, fear, blessed com valor true ou false quando realmente mudarem.
 - effectsAdded: objetos {"name": "Nome da magia/efeito", "rounds": 6, "note": "efeito curto"} apenas para buffs/magias com duração iniciados nesta rodada.
 - Se o Mestre conceder XP ou tesouro "para cada aventureiro" ou "para o grupo", crie uma entrada em characterUpdates para CADA personagem listado em PERSONAGENS NA MESA com sua parcela.
-- Inclua em characterUpdates SOMENTE personagens que tiveram pelo menos uma alteração real.`;
+- Inclua em characterUpdates SOMENTE personagens que tiveram pelo menos uma alteração real.
+- Em enemyUpdates, marque "defeated": true SOMENTE se o Mestre narrou explicitamente que aquele inimigo morreu, caiu inconsciente/desfalecido, se rendeu ou fugiu do combate. Se o inimigo sobreviveu e continua lutando (mesmo ferido ou listado em [COMBATE:...]), mantenha "defeated": false.`;
 
         const res = await callGeminiDetailed({
           generationConfig: {
@@ -13296,14 +13298,16 @@ ${sampleText}`
       // 1. Projéteis múltiplos distribuíveis
       if (norm.includes('misseis magicos') || norm.includes('missil magico') || norm.includes('magic missile')) {
         const count = Math.min(5, 1 + Math.floor((lvl - 1) / 2));
+        const unitWord = count > 1 ? 'mísseis' : 'míssil';
         return {
           mode: 'multi_projectile',
           count,
           unitLabel: 'Míssil',
+          unitLabelPlural: 'Mísseis',
           dmgFormula: '1d4+1',
           autoHit: true,
-          badge: `🎯 ${count} míssil${count > 1 ? 'eis' : ''}`,
-          hint: `Distribua os ${count} míssil${count > 1 ? 'eis' : ''} (1d4+1 cada, acerto automático) entre os alvos — você pode concentrar no mesmo inimigo ou dividir.`
+          badge: `🎯 ${count} ${unitWord}`,
+          hint: `Distribua ${count > 1 ? `os ${count} mísseis` : 'o míssil'} (1d4+1 cada, acerto automático) entre os alvos — você pode concentrar no mesmo inimigo ou dividir.`
         };
       }
       if (norm.includes('chuva de meteoros') || norm.includes('meteor swarm')) {
@@ -13311,6 +13315,7 @@ ${sampleText}`
           mode: 'multi_projectile',
           count: 4,
           unitLabel: 'Meteoro',
+          unitLabelPlural: 'Meteoros',
           dmgFormula: '',
           autoHit: false,
           badge: '🎯 4 meteoros',
@@ -13758,6 +13763,9 @@ ${sampleText}`
         const uniqueTargets = Array.from(grouped.keys());
         targetName = uniqueTargets.join(', ');
 
+        const unitSing = (profile.unitLabel || 'Projétil').toLowerCase();
+        const unitPlur = (profile.unitLabelPlural || `${profile.unitLabel || 'Projétil'}s`).toLowerCase();
+        const countWord = count > 1 ? unitPlur : unitSing;
         if (profile.dmgFormula) {
           const perTargetLines = [];
           const shortParts = [];
@@ -13765,17 +13773,17 @@ ${sampleText}`
           for (const [tName, rolls] of grouped.entries()) {
             const subTotal = rolls.reduce((a, b) => a + b, 0);
             grandTotal += subTotal;
-            const plural = rolls.length > 1 ? `${rolls.length} ${profile.unitLabel.toLowerCase()}s` : `1 ${profile.unitLabel.toLowerCase()}`;
+            const plural = rolls.length > 1 ? `${rolls.length} ${unitPlur}` : `1 ${unitSing}`;
             const rollsDetail = rolls.length > 1 ? `[${rolls.join(' + ')}] = ` : '';
             perTargetLines.push(`• ${tName}: ${plural} → ${rollsDetail}${subTotal} PV de dano${profile.autoHit ? ' (ACERTO AUTOMÁTICO, sem ataque e sem JP)' : ''}`);
             shortParts.push(`${tName}: ${subTotal} PV (${rolls.length}x)`);
           }
-          customRollSummary = `Distribuição (${count} ${profile.unitLabel.toLowerCase()}${count > 1 ? 's' : ''}): ${shortParts.join(' | ')}`;
-          customTargetBlock = `DISTRIBUIÇÃO INDIVIDUAL DE ALVOS E DANOS (${count} ${profile.unitLabel.toLowerCase()}${count > 1 ? 's' : ''} — soma geral ${grandTotal} PV):\n${perTargetLines.join('\n')}`;
+          customRollSummary = `Distribuição (${count} ${countWord}): ${shortParts.join(' | ')}`;
+          customTargetBlock = `DISTRIBUIÇÃO INDIVIDUAL DE ALVOS E DANOS (${count} ${countWord} — soma geral ${grandTotal} PV):\n${perTargetLines.join('\n')}`;
           spellDirective = `REGRA RÍGIDA DE ALVOS: Aplique ESTRITAMENTE cada parcela de dano listada acima APENAS ao respectivo alvo. NUNCA concentre a soma total (${grandTotal} PV) em um único inimigo se os projéteis foram divididos, e NÃO atinja inimigos que não estão listados.`;
         } else {
           const perTargetLines = Array.from(grouped.entries()).map(([tName, arr]) =>
-            `• ${tName}: ${arr.length} ${profile.unitLabel.toLowerCase()}${arr.length > 1 ? 's' : ''}`
+            `• ${tName}: ${arr.length} ${arr.length > 1 ? unitPlur : unitSing}`
           );
           customTargetBlock = `DISTRIBUIÇÃO DE ALVOS:\n${perTargetLines.join('\n')}`;
           spellDirective = 'REGRA RÍGIDA DE ALVOS: Aplique cada projétil/efeito estritamente ao respectivo alvo listado acima.';
@@ -15163,7 +15171,7 @@ DIRETRIZES DE NARRAÇÃO, TOM E REGRAS:
    - Lankhmar: Nehwon, Espada & Feitiçaria urbana sombria e cínica (low-magic), becos enevoados, a Guilda dos Ladrões, taverna da Enguia Prateada, magia rara e perigosa.
    - Spelljammer: Espaço Selvagem (Wildspace), Pedra de Bral, esferas de cristal, navios espaciais movidos a lemes mágicos (Spelljamming Helms) e piratas espaciais (neogi, giff, ilithids, scro). Foque a ação na escala do personagem (portos, abordagens, exploração de naves/asteroides) usando combate naval apenas de forma narrativa.
 2. Fluxo Estrito de Jogo (REGRA CRÍTICA — NUNCA QUEBRE):
-   - FASE A (Abertura / Cena Livre): Descreva o cenário, NPCs e ganchos em 2 a 3 parágrafos sensoriais e encerre perguntando o que o personagem faz. NESTA FASE (fora de combate), NÃO inclua tags de rolagem ([ATAQUE], [PROTECAO], [TESTE]) — aguarde primeiro o jogador declarar a ação.
+   - FASE A (Abertura / Cena Livre): Descreva o cenário, NPCs e ganchos em 2 a 3 parágrafos sensoriais e encerre perguntando o que o personagem faz. NESTA FASE (fora de combate), NÃO inclua tags de rolagem ([ATAQUE], [PROTECAO], [TESTE]) — aguarde primeiro o jogador declarar a ação. EXCEÇÃO: se a cena inicial já começar com emboscada ou inimigos hostis de armas em punho prontos para atacar, entre direto na FASE B e emita [COMBATE: Rodada 1 | Inimigos: Nome1 (CA X), Nome2 (CA Y)] no final da abertura.
    - FASE B (Combate Ativo — MENU AUTOMÁTICO + INICIATIVA AUTOMÁTICA):
      * Assim que um combate começar (e no fim de cada rodada enquanto inimigos continuarem em combate), inclua no FINAL da resposta a tag:
        [COMBATE: Rodada 1 | Inimigos: Goblin A (CA 6), Goblin B (CA 6)]
@@ -15187,6 +15195,7 @@ DIRETRIZES DE NARRAÇÃO, TOM E REGRAS:
      * ATAQUES DOS INIMIGOS (REGRA RÍGIDA AD&D 2E): Os inimigos atacam usando THAC0 contra a CA da ficha do personagem — NUNCA peça para o jogador "rolar CA" e NUNCA peça Jogada de Proteção ([PROTECAO:...]) para esquivar de flechas, espadas, adagas, garras ou ataques físicos comuns! Só emita [PROTECAO: PPDM | ...] DEPOIS de um ataque acertar se o golpe tiver veneno, paralisia ou efeito mágico real. Sempre que um inimigo acertar, escreva o dano numérico exato em PV (ex.: "causando 4 de dano"). Se a mensagem do jogador trouxer [ROLAGENS DO SISTEMA] ou [CONTRA-ATAQUES PRÉ-ROLADOS], siga ESTRITAMENTE aqueles acertos, erros e danos sem inventar ataques extras.
      * CONTROLE DE RODADA & FIM DE COMBATE: Respeite rigorosamente as notas [CONTROLE DE RODADA] e [TURNO DOS INIMIGOS]. Quando os inimigos agirem primeiro na Rodada N, narre apenas o turno deles e devolva a vez ao jogador na mesma Rodada N. Quando todos os inimigos forem derrotados, se renderem ou fugirem do combate, NÃO emita [COMBATE:...] (e NUNCA mate um inimigo em fuga pelo personagem sem o jogador declarar que o perseguiu/atacou).
      * [CONJURAÇÃO AD&D 2E]: Respeite RIGOROSAMENTE o Nível de Conjurador, o Tempo de Conjuração (FV), a lista de alvo(s) escolhidos e os parâmetros oficiais da magia enviados na mensagem (alcance, duração, área, JP, RM, dano/HD rolados). DISTRIBUIÇÃO DE ALVOS (REGRA RÍGIDA): quando a mensagem trouxer dano ou projéteis separados por alvo (ex.: Mísseis Mágicos, ataques múltiplos ou Duas Armas), aplique cada parcela de dano ESTRITAMENTE ao respectivo alvo indicado — NUNCA despeje a soma total em um único inimigo nem atinja criaturas fora da seleção/área! Regra de Interrupção 2E: se o conjurador sofrer dano antes de completar a magia na mesma rodada, a magia é interrompida e consumida! Se uma magia não tiver parâmetros anexados ou for conjurada por inimigo, chame consultar_magia_adnd2e.
+     * REGRA ANTI-BYPASS (TEXTO LIVRE): Se o jogador declarar apenas em texto livre que ataca com uma arma ou conjura uma magia SEM o cabeçalho oficial [ATAQUE + DANO AD&D 2E] ou [CONJURAÇÃO AD&D 2E] gerado pelo aplicativo, NÃO resolva o acerto, dano ou morte por conta própria — narre apenas a preparação da ação e emita [COMBATE: Rodada N | Inimigos: ...] (ou [ATAQUE: ...]) no final para que o jogador execute a rolagem/conjuração pelo painel tático.
      * [FUGA AD&D 2E]: Compare o MV informado do personagem com o MV dos inimigos (Recuo Tático = metade do MV sem ataque livre; Disparada = MV total sujeito a 1 ataque livre pelas costas sem escudo/DES).
    - NUNCA fale pelo personagem do jogador, nunca invente diálogos dele e nunca decida ações futuras por ele.
    - GÊNERO, PRONOMES, DESCRIÇÃO E IDENTIDADE: Trate RIGOROSAMENTE cada personagem pelo gênero e pronomes especificados na ficha (Masculino, Feminino ou o gênero/pronomes informados em "Outro") em toda a narração, títulos de classe e diálogos de NPCs. Consulte também o campo "Descrição & Personalidade" da ficha de cada personagem para adaptar naturalmente a narração, reações de NPCs, cicatrizes, vestes, porte ou ganchos de origem quando for relevante à cena (sem forçar menções artificiais a cada turno). Respeite a idade e as regras de Multiclasse/Classe Dupla (em Classe Dupla, se a classe original ainda estiver inativa, não permita usar seus poderes sem aviso da penalidade de XP do AD&D 2E).
@@ -17908,7 +17917,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         );
       }
 
-      promptParts.push(`Descreva a cena em 2 a 3 parágrafos sensoriais no tom clássico dos anos 90 e pare imediatamente perguntando o que ${c.name} faz (sem incluir tags de rolagem nesta abertura).`);
+      promptParts.push(`Descreva a cena em 2 a 3 parágrafos sensoriais no tom clássico dos anos 90. Se a cena inicial já começar com inimigos hostis cercando, emboscando ou prontos para atacar, inclua OBRIGATORIAMENTE no final a tag [COMBATE: Rodada 1 | Inimigos: Nome1 (CA X), Nome2 (CA Y)] para o app sortear a iniciativa e abrir o menu tático. Caso seja uma cena pacífica/exploratória sem combate imediato, pare perguntando o que ${c.name} faz sem tags de rolagem.`);
 
       const fullPrompt = promptParts.filter(Boolean).join('\n');
       const displayMsg = seed.customHook
@@ -19350,6 +19359,155 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
     // =========================================================================
     // 11. EVENT LISTENERS E INICIALIZAÇÃO
     // =========================================================================
+    // ==================== PROTEÇÃO DE INICIATIVA & INTERCEPTADOR DE MAGIAS NO CHAT ====================
+    let pendingEnemyTurnDraft = '';
+
+    function getLastActiveCombatMsgIdx() {
+      for (let i = state.messages.length - 1; i >= 0; i--) {
+        if (state.messages[i]?.combatData) return i;
+      }
+      return -1;
+    }
+
+    function findCastableMemorizedSpellInText(rawText) {
+      const normTxt = normalizeText(rawText || '');
+      if (!normTxt) return null;
+      const spells = state.character?.spells || [];
+      if (!spells.length) return null;
+
+      const hasCastVerb = /\b(conjur\w*|lanc\w*|us\w*|solt\w*|dispar\w*|evoc\w*|invoc\w*|cast\w*|jog\w*|aplic\w*)\b/i.test(normTxt);
+      const wordCount = normTxt.split(/\s+/).filter(Boolean).length;
+      if (!hasCastVerb && wordCount > 5) return null;
+
+      let bestMatch = null;
+      spells.forEach((sp, idx) => {
+        if (!sp || sp.cast) return;
+        const candidates = new Set();
+        const nName = normalizeText(sp.name || '');
+        if (nName.length >= 4) candidates.add(nName);
+        const cat = findSpellInCatalog(sp.name);
+        if (cat) {
+          const cn = normalizeText(cat.name || '');
+          const ce = normalizeText(cat.en || '');
+          if (cn.length >= 4) candidates.add(cn);
+          if (ce.length >= 4) candidates.add(ce);
+          if (Array.isArray(cat.aliases)) {
+            cat.aliases.forEach(a => {
+              const na = normalizeText(a);
+              if (na.length >= 4) candidates.add(na);
+            });
+          }
+        }
+        for (const cand of candidates) {
+          const escaped = cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          if (new RegExp(`(?:^|\\s)${escaped}(?:\\s|$)`, 'i').test(normTxt)) {
+            if (!bestMatch || cand.length > bestMatch.len) {
+              bestMatch = { spellIdx: idx, spell: sp, len: cand.length };
+            }
+          }
+        }
+      });
+      return bestMatch;
+    }
+
+    function openEnemiesTurnGuardModal(draftText) {
+      pendingEnemyTurnDraft = draftText || '';
+      const tr = getCurrentCombatTracker();
+      const init = tr.initiative || { pInit: '?', eInit: '?' };
+      const round = tr.round || 1;
+      const bodyHtml = `
+        <div class="space-y-2.5 text-xs font-mono">
+          <div class="bg-crimson-100/90 border border-crimson-700/50 rounded p-2.5 text-crimson-900">
+            <strong>🛡 Rodada ${round} — Inimigos agem primeiro!</strong><br/>
+            Iniciativa sorteada: <strong>Você [${init.pInit}] vs Inimigos [${init.eInit}]</strong>.
+          </div>
+          <p class="text-sepia-900">Resolva primeiro o turno dos inimigos para manter a ordem oficial de iniciativa do AD&amp;D 2E (seu texto digitado continuará salvo na caixa de comando).</p>
+          <div class="bg-parchment-50 border border-sepia-300 rounded p-2 text-[11px] italic text-sepia-700 truncate">“${escapeHtml(pendingEnemyTurnDraft)}”</div>
+        </div>
+      `;
+      openModal(
+        `⚡ Vez dos Inimigos — Rodada ${round}`,
+        bodyHtml,
+        `<button type="button" onclick="cancelEnemiesTurnGuard()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+         <button type="button" onclick="confirmForceActionDuringEnemiesTurn()" class="btn-bronze px-3 py-1.5 rounded text-xs" title="Pula a vez deles e envia sua ação agora">⚔ Agir Mesmo Assim</button>
+         <button type="button" onclick="confirmResolveEnemiesTurnFirst()" class="btn-crimson px-3.5 py-1.5 rounded text-xs">🛡 Resolver Turno dos Inimigos</button>`
+      );
+    }
+
+    function cancelEnemiesTurnGuard() {
+      const inp = document.getElementById('playerInput');
+      if (inp && pendingEnemyTurnDraft) {
+        inp.value = pendingEnemyTurnDraft;
+        autoResizePlayerInput();
+      }
+      pendingEnemyTurnDraft = '';
+      closeModal();
+    }
+
+    function confirmResolveEnemiesTurnFirst() {
+      const draft = pendingEnemyTurnDraft;
+      pendingEnemyTurnDraft = '';
+      closeModal();
+      const inp = document.getElementById('playerInput');
+      if (inp && draft) {
+        inp.value = draft;
+        savePlayerDraft();
+        autoResizePlayerInput();
+      }
+      const lastIdx = getLastActiveCombatMsgIdx();
+      if (lastIdx >= 0) {
+        letEnemiesActFirst(lastIdx);
+      }
+    }
+
+    async function confirmForceActionDuringEnemiesTurn() {
+      const draft = pendingEnemyTurnDraft;
+      pendingEnemyTurnDraft = '';
+      closeModal();
+      const lastIdx = getLastActiveCombatMsgIdx();
+      if (lastIdx >= 0) {
+        await overrideCombatToPlayerTurn(lastIdx);
+      }
+      if (draft) {
+        processPlayerChatSubmission(draft, true);
+      }
+    }
+
+    function processPlayerChatSubmission(text, skipEnemiesGuard = false) {
+      if (!text) return;
+      if (isOnlineMode() && mpState.activeSubTab === 'ooc') {
+        postOocMessage(text);
+        return;
+      }
+      if (isActingAsHumanDm()) {
+        publishHumanDmNarration(text);
+        return;
+      }
+
+      // 1. Proteção de Iniciativa: se os inimigos venceram a iniciativa e ainda não agiram
+      const tr = getCurrentCombatTracker();
+      if (!skipEnemiesGuard && tr && tr.active && tr.phase === 'enemies_turn') {
+        openEnemiesTurnGuardModal(text);
+        return;
+      }
+
+      // 2. Interceptador de Magias Memorizadas digitadas no chat livre
+      const spellMatch = findCastableMemorizedSpellInText(text);
+      if (spellMatch) {
+        const lastIdx = getLastActiveCombatMsgIdx();
+        const msg = lastIdx >= 0 ? state.messages[lastIdx] : null;
+        const init = msg?.combatData?.initiative || tr?.initiative;
+        const initNote = (tr?.active && init)
+          ? `Iniciativa Rodada ${tr.round || 1}: Você ${init.pInit} vs Inimigos ${init.eInit} (${init.verdict})`
+          : '';
+        showToast(`✨ Magia "${spellMatch.spell.name}" detectada na ficha — escolha os alvos!`);
+        openSpellTargetModal(spellMatch.spellIdx, { msgIdx: tr?.active ? lastIdx : -1, initNote });
+        return;
+      }
+
+      sendToKeeper(text, false);
+    }
+
     function initEvents() {
       document.querySelectorAll('.mobile-tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -19676,13 +19834,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         input.value = '';
         clearPlayerDraft();
         playDiceFeedback('send');
-        if (isOnlineMode() && mpState.activeSubTab === 'ooc') {
-          postOocMessage(text);
-        } else if (isActingAsHumanDm()) {
-          publishHumanDmNarration(text);
-        } else {
-          sendToKeeper(text, false);
-        }
+        processPlayerChatSubmission(text, false);
       });
 
       const playerInputEl = document.getElementById('playerInput');

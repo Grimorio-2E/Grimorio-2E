@@ -8,7 +8,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Grimório 2E" />
-  <title>Grimório do Mestre v15 — AD&amp;D 2ª Edição (Solo &amp; Online PbP)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%237b211e%27%2F%3E%3Cpath%20d%3D%27M32%208L12%2017v15c0%2013.5%208.5%2023.5%2020%2026%2011.5-2.5%2020-12.5%2020-26V17L32%208z%27%20fill%3D%27%235e1715%27%20stroke%3D%27%23f7f0dc%27%20stroke-width%3D%273.2%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20d%3D%27M32%2018v26M22%2029h20%27%20stroke%3D%27%23f7f0dc%27%20stroke-width%3D%273.5%27%20stroke-linecap%3D%27round%27%2F%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2729%27%20r%3D%273.2%27%20fill%3D%27%23dfb86c%27%2F%3E%3C%2Fsvg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%237b211e%27%2F%3E%3Cpath%20d%3D%27M32%208L12%2017v15c0%2013.5%208.5%2023.5%2020%2026%2011.5-2.5%2020-12.5%2020-26V17L32%208z%27%20fill%3D%27%235e1715%27%20stroke%3D%27%23f7f0dc%27%20stroke-width%3D%273.2%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20d%3D%27M32%2018v26M22%2029h20%27%20stroke%3D%27%23f7f0dc%27%20stroke-width%3D%273.5%27%20stroke-linecap%3D%27round%27%2F%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2729%27%20r%3D%273.2%27%20fill%3D%27%23dfb86c%27%2F%3E%3C%2Fsvg%3E" />
+  <title>Grimório do Mestre v17 — AD&amp;D 2ª Edição (Solo &amp; Online PbP)</title>
 
   <!-- Google Fonts: Cinzel (Títulos Clássicos 90s), EB Garamond (Leitura Narrativa), IBM Plex Mono (Dados/Tabelas) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -518,7 +520,7 @@
       #connStatusBanner, #quickMacrosBar, .no-print {
         display: none !important;
       }
-      main, #col-table, #col-table > .card-parchment, #chatContainer {
+      main, #col-table, #col-table > .card-parchment, #chatViewportWrap, #chatContainer {
         display: block !important;
         position: static !important;
         height: auto !important;
@@ -540,6 +542,22 @@
         padding-bottom: 8px;
         margin-bottom: 16px;
         font-family: 'Cinzel', Georgia, serif;
+      }
+      body.printing-sheet main,
+      body.printing-sheet #col-table,
+      body.printing-sheet #printCampaignTitle,
+      body.printing-sheet #chatContainer {
+        display: none !important;
+      }
+      body.printing-sheet #printSheetContainer {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        color: #1a120b !important;
+        font-family: 'EB Garamond', Georgia, serif !important;
       }
     }
   </style>
@@ -741,7 +759,7 @@
               <!-- Pontos de Vida -->
               <div class="bg-parchment-50 border border-crimson-700/45 rounded p-2">
                 <div class="flex items-center justify-between text-[10px] text-crimson-800 font-bold mb-1 uppercase">
-                  <span>❤ Pontos de Vida</span>
+                  <button type="button" onclick="openQuickHpModal()" class="text-left hover:underline cursor-pointer" title="Clique para aplicar dano ou cura rapidamente (com checagem de interrupção de magia)">❤ Pontos de Vida ✎</button>
                   <span class="text-sepia-600">Máx <input id="hpMax" type="number" min="1" max="300" class="w-10 bg-transparent border-b border-sepia-400 text-center font-bold text-sepia-900 focus:outline-none" /></span>
                 </div>
                 <div class="flex items-center gap-1">
@@ -810,14 +828,16 @@
                   <h3 class="text-[11px] font-display font-bold text-crimson-800 uppercase tracking-wider truncate">Perícias Não-Bélicas</h3>
                   <span id="nwpSlotsBadge" class="text-[9.5px] font-mono bg-parchment-200 border border-sepia-400 text-sepia-800 px-1.5 py-0.5 rounded shrink-0" title="Espaços usados / disponíveis (Classe + Nível + INT)">0/4</span>
                 </div>
-                <div class="flex items-center gap-2 shrink-0 font-mono">
+                <div class="flex items-center gap-1.5 shrink-0 font-mono">
+                  <button type="button" onclick="openProficiencyCatalogModal()" class="text-[9.5px] btn-bronze px-1.5 py-0.5 rounded font-bold" title="Abrir catálogo oficial de Perícias Não-Bélicas AD&D 2E">📋 Lista</button>
                   <button type="button" onclick="applyDefaultClassProficiencies(true)" class="text-[10px] text-tsrblue-700 hover:underline font-semibold" title="Preencher perícias recomendadas para a Classe atual">↻ Classe</button>
                   <button id="btnAddProfToggle" class="text-[10px] text-crimson-700 hover:underline font-semibold">+ Nova</button>
                 </div>
               </div>
               <div id="addProfForm" class="hidden bg-parchment-50 border border-sepia-400 rounded p-2 mb-2 space-y-1.5 font-mono">
-                <input id="profName" type="text" placeholder="Nome (ex: Rastreamento, Herbalismo)" class="input-parchment w-full rounded px-2 py-1 text-xs" />
-                <div class="grid grid-cols-2 gap-1.5">
+                <input id="profName" type="text" list="adnd2eNwpSuggestions" placeholder="Nome (digite ou escolha da lista 2E, ex: Herbalismo)" class="input-parchment w-full rounded px-2 py-1 text-xs" />
+                <datalist id="adnd2eNwpSuggestions"></datalist>
+                <div class="grid grid-cols-3 gap-1.5">
                   <select id="profAttr" class="input-parchment rounded px-1.5 py-1 text-xs">
                     <option value="FOR">FOR</option>
                     <option value="DES">DES</option>
@@ -826,7 +846,8 @@
                     <option value="SAB" selected>SAB</option>
                     <option value="CAR">CAR</option>
                   </select>
-                  <input id="profMod" type="number" min="-6" max="6" value="0" placeholder="Mod" class="input-parchment rounded px-2 py-1 text-xs text-center" />
+                  <input id="profMod" type="number" min="-6" max="6" value="0" placeholder="Mod" title="Modificador no teste" class="input-parchment rounded px-2 py-1 text-xs text-center" />
+                  <input id="profSlots" type="number" min="1" max="3" value="1" placeholder="Slots" title="Custo em espaços (slots)" class="input-parchment rounded px-2 py-1 text-xs text-center" />
                 </div>
                 <div class="flex justify-end">
                   <button id="btnSaveProf" class="btn-crimson text-xs px-3 py-1 rounded">Adicionar</button>
@@ -1160,11 +1181,16 @@
         <!-- Cabeçalho visível apenas na impressão / PDF -->
         <div id="printCampaignTitle" class="hidden"></div>
 
-        <!-- Fluxo de Mensagens (Crônica da Aventura) -->
-        <div id="chatContainer" class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-3.5"></div>
+        <!-- Área Rolável da Mesa (Crônica + OOC + Botão Flutuante Voltar ao Fim) -->
+        <div id="chatViewportWrap" class="relative flex-1 min-h-0 flex flex-col">
+          <!-- Fluxo de Mensagens (Crônica da Aventura) -->
+          <div id="chatContainer" class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-3.5"></div>
 
-        <!-- Fluxo de Chat do Grupo (OOC — Não chama a IA) -->
-        <div id="oocChatContainer" class="hidden flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-2.5 bg-parchment-100/60"></div>
+          <!-- Fluxo de Chat do Grupo (OOC — Não chama a IA) -->
+          <div id="oocChatContainer" class="hidden flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-2.5 bg-parchment-100/60"></div>
+
+          <button type="button" id="btnScrollChatBottom" onclick="scrollActiveChatToBottom()" class="hidden no-print absolute bottom-3 right-3 z-10 btn-crimson text-[11px] font-mono px-2.5 py-1 rounded-full shadow-lg opacity-90 hover:opacity-100 transition" title="Voltar para a mensagem mais recente">⬇ Fim</button>
+        </div>
 
         <!-- Painel da Fila de Rodada Play-by-Post (Online) -->
         <div id="mpQueuePanel" class="hidden shrink-0 px-2.5 sm:px-3 py-1.5 border-t border-sepia-400 bg-parchment-300/80 space-y-1 font-mono"></div>
@@ -1311,6 +1337,15 @@
             <input id="genericDiceInput" type="text" value="1d20" placeholder="ex: 2d6+1, 1d100, 3d8" class="input-parchment rounded px-2 py-1 text-xs flex-1" />
             <button id="btnRollGeneric" class="btn-bronze px-3 py-1 rounded text-xs">Rolar</button>
           </div>
+          <div class="grid grid-cols-7 gap-1">
+            <button type="button" onclick="rollQuickGenericDie('1d4')" class="btn-bronze py-1 rounded text-[10px] font-bold" title="Rolar 1d4">d4</button>
+            <button type="button" onclick="rollQuickGenericDie('1d6')" class="btn-bronze py-1 rounded text-[10px] font-bold" title="Rolar 1d6">d6</button>
+            <button type="button" onclick="rollQuickGenericDie('1d8')" class="btn-bronze py-1 rounded text-[10px] font-bold" title="Rolar 1d8">d8</button>
+            <button type="button" onclick="rollQuickGenericDie('1d10')" class="btn-bronze py-1 rounded text-[10px] font-bold" title="Rolar 1d10">d10</button>
+            <button type="button" onclick="rollQuickGenericDie('1d12')" class="btn-bronze py-1 rounded text-[10px] font-bold" title="Rolar 1d12">d12</button>
+            <button type="button" onclick="rollQuickGenericDie('1d20')" class="btn-bronze py-1 rounded text-[10px] font-bold" title="Rolar 1d20">d20</button>
+            <button type="button" onclick="rollQuickGenericDie('1d100')" class="btn-bronze py-1 rounded text-[10px] font-bold" title="Rolar 1d100">d%</button>
+          </div>
         </div>
       </div>
 
@@ -1414,6 +1449,9 @@
 
     </section>
   </main>
+
+  <!-- Container dedicado para impressão limpa da Ficha de Personagem (AD&D 2E) -->
+  <div id="printSheetContainer" class="hidden"></div>
 
   <!-- ==================== MODAL GENÉRICO (ZERO ALERT/CONFIRM — COMPATÍVEL APK/WEBVIEW) ==================== -->
   <div id="modalOverlay" class="hidden fixed inset-0 z-50 bg-sepia-900/70 backdrop-blur-sm flex items-center justify-center p-4">
@@ -2117,7 +2155,8 @@
       chronicleSeenCount: 0,
       partyLoot: { coins: { pl: 0, po: 0, pe: 0, pp: 0, pc: 0 }, items: [] },
       partyExplore: { marchingOrder: [], lights: [], day: 1, hour: 8, turns: 0 },
-      needsCharChoice: false
+      needsCharChoice: false,
+      lastSyncedCharJson: ''
     };
 
     function isOnlineMode() {
@@ -2288,12 +2327,15 @@
         document.getElementById('oocChatContainer')?.classList.add('hidden');
         if (sendLbl) sendLbl.textContent = 'Enviar';
         if (inputEl) {
-          inputEl.placeholder = 'Descreva a ação do seu aventureiro, diálogo ou estratégia... (Enter envia, Shift+Enter quebra linha)';
+          inputEl.placeholder = isCoarsePointerDevice()
+            ? 'Descreva a ação do seu aventureiro, diálogo ou estratégia...'
+            : 'Descreva a ação do seu aventureiro, diálogo ou estratégia... (Enter envia, Shift+Enter quebra linha)';
         }
       }
     }
 
     function switchTableSubTab(tab) {
+      savePlayerDraft();
       mpState.activeSubTab = tab === 'ooc' ? 'ooc' : 'chronicle';
       const isOoc = mpState.activeSubTab === 'ooc';
 
@@ -2322,6 +2364,8 @@
       updateOocBadge();
       updateChronicleUnreadBadge();
       updateMultiplayerHeaderUI();
+      loadPlayerDraft();
+      updateScrollBottomBtn();
     }
 
     function updateOocBadge() {
@@ -2364,9 +2408,12 @@
       return mpState.presence?.[pid] || pdata?.lastSeen || 0;
     }
 
+    let lastPresencePingTs = 0;
+
     function touchMyLastSeen() {
       if (!isOnlineMode() || isHumanDmOnly() || !isMySheetRegisteredInRoom()) return;
-      getRoomRef(`presence/${mpState.playerId}`).set(Date.now()).catch(() => {});
+      lastPresencePingTs = Date.now();
+      getRoomRef(`presence/${mpState.playerId}`).set(lastPresencePingTs).catch(() => {});
     }
 
     function renderPartyBar() {
@@ -2602,6 +2649,7 @@
       } else {
         box.scrollTop = box.scrollHeight;
       }
+      updateScrollBottomBtn();
     }
 
     function renderMpQueuePanel() {
@@ -2728,12 +2776,15 @@
       if (!isOnlineMode() || isHumanDmOnly() || !isMySheetRegisteredInRoom()) return;
       clearTimeout(mpState.syncTimer);
       mpState.syncTimer = setTimeout(() => {
+        mpState.syncTimer = null;
         if (!isOnlineMode() || isHumanDmOnly() || !isMySheetRegisteredInRoom()) return;
+        const cleanChar = sanitizeForFirebase(state.character);
+        mpState.lastSyncedCharJson = JSON.stringify(cleanChar);
         const payload = sanitizeForFirebase({
           uid: mpState.authUid,
           name: state.character.name || 'Aventureiro',
           unclaimed: false,
-          character: state.character
+          character: cleanChar
         });
         getRoomRef(`players/${mpState.playerId}`).update(payload).catch(err => console.warn('Sync sheet err:', err));
         touchMyLastSeen();
@@ -2853,10 +2904,13 @@
             await roomRef.child(`players/${mpState.playerId}`).set(hostEntry);
             await roomRef.child(`presence/${mpState.playerId}`).set(Date.now());
             mpState.players[mpState.playerId] = hostEntry;
+            mpState.lastSyncedCharJson = JSON.stringify(sanitizeForFirebase(state.character));
           }
         } else if (existingPlayerVal && existingPlayerVal.character && !existingPlayerVal.unclaimed) {
           // Mesmo dispositivo retornando à sala: restaura automaticamente a ficha já assumida
           state.character = { ...createDefaultCharacter(), ...existingPlayerVal.character };
+          normalizeCharacterClasses(state.character);
+          mpState.lastSyncedCharJson = JSON.stringify(sanitizeForFirebase(state.character));
           await roomRef.child(`presence/${mpState.playerId}`).set(Date.now());
         } else if (!joiningAsHumanDmHost) {
           // Outro dispositivo (ou ficha liberada): NÃO gera personagem duplicado automaticamente!
@@ -2888,6 +2942,30 @@
 
         attachRoomListener(roomRef.child('players'), 'value', (s) => {
           mpState.players = s.val() || {};
+          // Sincronização bidirecional da própria ficha (ex.: ajuste do Mestre, divisão de Baú ou edição em outro aparelho)
+          if (isMySheetRegisteredInRoom() && !mpState.syncTimer) {
+            const remoteChar = mpState.players[mpState.playerId]?.character;
+            if (remoteChar && typeof remoteChar === 'object') {
+              const mergedRemote = { ...createDefaultCharacter(), ...remoteChar };
+              normalizeCharacterClasses(mergedRemote);
+              const remoteJson = JSON.stringify(sanitizeForFirebase(mergedRemote));
+              const localJson = JSON.stringify(sanitizeForFirebase(state.character));
+              if (remoteJson !== localJson && remoteJson !== mpState.lastSyncedCharJson) {
+                const prevHp = state.character.hp;
+                const prevXp = state.character.xp;
+                const prevPo = state.character.coins?.po;
+                const activeEl = document.activeElement;
+                const preserveId = (activeEl && activeEl.id && /^(?:char|hp|coin)/.test(activeEl.id)) ? activeEl.id : null;
+                state.character = mergedRemote;
+                mpState.lastSyncedCharJson = remoteJson;
+                renderCharacterSheetOnly(preserveId);
+                saveState(true);
+                if (mergedRemote.hp !== prevHp || mergedRemote.xp !== prevXp || mergedRemote.coins?.po !== prevPo) {
+                  showToast('🔄 Sua ficha foi sincronizada com uma atualização remota da sala.');
+                }
+              }
+            }
+          }
           renderPartyBar();
           renderMpQueuePanel();
         });
@@ -2938,6 +3016,9 @@
           if (!k || mpState.messagesMap[k]) return;
           mpState.messagesMap[k] = s.val();
           if (!mpState.oldestMsgKey || k < mpState.oldestMsgKey) mpState.oldestMsgKey = k;
+          if (mpState.msgsInitDone && document.hidden) {
+            incrementBgUnreadTitle();
+          }
           syncMessagesFromMap(false);
         });
         attachRoomListener(msgsQuery, 'child_changed', (s) => {
@@ -2994,6 +3075,9 @@
           if (!k || mpState.oocMap[k]) return;
           mpState.oocMap[k] = s.val();
           if (!mpState.oldestOocKey || k < mpState.oldestOocKey) mpState.oldestOocKey = k;
+          if (mpState.oocInitDone && document.hidden) {
+            incrementBgUnreadTitle();
+          }
           syncOocFromMap(false);
         });
         attachRoomListener(oocQuery, 'child_changed', (s) => {
@@ -3055,6 +3139,7 @@
 
         updateMultiplayerHeaderUI();
         renderAll();
+        loadPlayerDraft();
         if (mpState.needsCharChoice) {
           openRoomJoinCharacterModal();
           showToast(`Conectado à sala ${code}! Escolha assumir uma ficha ou criar um novo personagem.`);
@@ -3216,6 +3301,9 @@
       try { localStorage.removeItem(MP_LAST_ROOM_KEY); } catch {}
 
       mpState.needsCharChoice = false;
+      mpState.lastSyncedCharJson = '';
+      clearTimeout(mpState.syncTimer);
+      mpState.syncTimer = null;
       mpState.activeEffects = [];
       mpState.combatTracker = { active: false, round: 0, enemies: [] };
       if (mpState.soloSnapshot) {
@@ -3229,8 +3317,10 @@
         mpState.soloSnapshot = null;
       }
 
+      clearBgUnreadTitle();
       updateMultiplayerHeaderUI();
       renderAll();
+      loadPlayerDraft();
       saveState();
       showToast(`Desconectado da sala ${oldCode}. Modo Solo restaurado.`);
     }
@@ -3243,7 +3333,9 @@
       const ch = pdata.character;
       if (ch) {
         state.character = { ...createDefaultCharacter(), ...ch };
-        saveState();
+        normalizeCharacterClasses(state.character);
+        mpState.lastSyncedCharJson = JSON.stringify(sanitizeForFirebase(state.character));
+        saveState(true);
       }
       await getRoomRef(`players/${targetPid}`).update(sanitizeForFirebase({
         uid: mpState.authUid,
@@ -3312,8 +3404,9 @@
         await getRoomRef('meta/hostId').set(newPid);
       }
       mpState.players[newPid] = entry;
+      mpState.lastSyncedCharJson = JSON.stringify(sanitizeForFirebase(state.character));
       await setPlayerInParty(newPid, Boolean(addToParty), { silent: true, noModalRefresh: true });
-      saveState();
+      saveState(true);
       closeModal();
       updateMultiplayerHeaderUI();
       renderAll();
@@ -3403,7 +3496,7 @@
         <button type="button" onclick="leaveOnlineRoom();closeModal();" class="px-2.5 py-1.5 text-xs text-crimson-700 hover:underline">Sair da Sala</button>
       `;
 
-      openModal(`🎭 Personagens da Sala ${mpState.roomCode}`, bodyHtml, actionsHtml);
+      openModal(`🎭 Personagens da Sala ${mpState.roomCode}`, bodyHtml, actionsHtml, { lockBackdrop: Boolean(mpState.needsCharChoice) });
     }
 
     async function queuePlayerAction(text, isRoll = false, displayText = null, forceSecret = null) {
@@ -3773,8 +3866,8 @@
 
       const pendingSnap = await getRoomRef('pendingActions').once('value');
       const pendingMap = pendingSnap.val() || {};
-      const actionList = Object.entries(pendingMap).filter(([, act]) =>
-        act && ((act.text && act.text.trim()) || (Array.isArray(act.rolls) && act.rolls.length > 0))
+      const actionList = Object.entries(pendingMap).filter(([pid, act]) =>
+        act && isPlayerInParty(pid) && ((act.text && act.text.trim()) || (Array.isArray(act.rolls) && act.rolls.length > 0))
       );
 
       if (!actionList.length) {
@@ -3951,6 +4044,7 @@
                       : `<button type="button" onclick="togglePlayerInParty('${safePid}', 'online')" class="bg-moss-700 hover:brightness-110 text-parchment-50 border border-moss-800 font-semibold px-1.5 py-0.5 rounded text-[10px]" title="Adicionar ao Grupo Ativo (o Mestre IA passa a considerar este personagem na narração)">➕ Adicionar ao Grupo</button>`)
                   : `<button type="button" onclick="assumePlayerSlot('${safePid}');setPlayerInParty('${safePid}', true, { silent: true, noModalRefresh: true });closeModal();" class="bg-moss-700 hover:brightness-110 text-parchment-50 border border-moss-800 font-semibold px-1.5 py-0.5 rounded text-[10px]" title="Assumir esta ficha e colocá-la no grupo ativo">🔄 Assumir + Grupo</button>`}
                 ${(isHost && inParty) ? `<button type="button" onclick="togglePlayerAfk('${safePid}')" class="btn-bronze px-1.5 py-0.5 rounded text-[10px]" title="Marcar/desmarcar ausente (não trava a rodada)">${afk ? '✓ Ativar' : '💤 AFK'}</button>` : ''}
+                ${(isHost && !isMe && !unclaimed) ? `<button type="button" onclick="confirmTransferRoomHost('${safePid}', '${safeCharName}')" class="btn-bronze px-1.5 py-0.5 rounded text-[10px] text-amber-900" title="Transferir o controle de Anfitrião (Host) da sala para este jogador">👑 Passar Host</button>` : ''}
                 ${!isMe ? `<button type="button" onclick="assumePlayerSlot('${safePid}');closeModal();" class="btn-tsrblue px-1.5 py-0.5 rounded text-[10px]">Assumir</button>` : `<button type="button" onclick="releaseMyCharacterSlot('online')" class="btn-bronze px-1.5 py-0.5 rounded text-[10px] text-amber-900" title="Soltar esta ficha para assumir em outro dispositivo ou apagar">🔓 Liberar</button>`}
                 ${canDel ? `<button type="button" onclick="confirmRemovePlayerFromRoom('${safePid}', '${safeCharName}', 'online')" class="ml-auto btn-bronze px-1.5 py-0.5 rounded text-[10px] text-crimson-700" title="Apagar ficha da sala">🗑 Apagar</button>` : ''}
               </div>
@@ -5264,6 +5358,29 @@ ${transcript}`
     }
 
     // ==================== FERRAMENTAS DO ANFITRIÃO (DENTRO DO APP) ====================
+    function confirmTransferRoomHost(targetPid, targetName) {
+      if (!isOnlineMode() || !isCurrentUserHost() || !targetPid || targetPid === mpState.playerId) return;
+      const safePid = targetPid.replace(/'/g, "\\'");
+      openModal(
+        '👑 Transferir Anfitrião da Sala',
+        `<p class="text-xs font-mono text-sepia-900">Deseja passar o papel de <strong>Anfitrião (Host)</strong> da sala <strong>${escapeHtml(mpState.roomCode)}</strong> para <strong>${escapeHtml(targetName || 'este jogador')}</strong>? Ele passará a controlar o modo da mesa, arquivamento e ferramentas de Host.</p>`,
+        `<button type="button" onclick="openMultiplayerModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+         <button type="button" onclick="executeTransferRoomHost('${safePid}')" class="btn-crimson px-3.5 py-1.5 rounded text-xs">👑 Confirmar Transferência</button>`
+      );
+    }
+
+    async function executeTransferRoomHost(targetPid) {
+      if (!isOnlineMode() || !isCurrentUserHost() || !targetPid) return;
+      const targetName = mpState.players?.[targetPid]?.character?.name || 'novo Anfitrião';
+      await getRoomRef('meta').update({ hostId: targetPid, updatedAt: Date.now() });
+      if (mpState.meta) mpState.meta.hostId = targetPid;
+      updateMultiplayerHeaderUI();
+      renderPartyBar();
+      renderMpQueuePanel();
+      openMultiplayerModal();
+      showToast(`👑 Papel de Anfitrião transferido para ${targetName}!`);
+    }
+
     async function togglePlayerAfk(pid) {
       if (!isOnlineMode() || !isCurrentUserHost()) return;
       const cur = isPlayerAfk(pid);
@@ -5408,8 +5525,8 @@ ${transcript}`
       if (!isActingAsHumanDm()) return;
       const pendingSnap = await getRoomRef('pendingActions').once('value');
       const pendingMap = pendingSnap.val() || {};
-      const actionList = Object.entries(pendingMap).filter(([, act]) =>
-        act && ((act.text && act.text.trim()) || (Array.isArray(act.rolls) && act.rolls.length > 0))
+      const actionList = Object.entries(pendingMap).filter(([pid, act]) =>
+        act && isPlayerInParty(pid) && ((act.text && act.text.trim()) || (Array.isArray(act.rolls) && act.rolls.length > 0))
       );
       if (!actionList.length) {
         showToast('A fila da rodada está vazia.');
@@ -5450,8 +5567,8 @@ ${transcript}`
         if (shouldFlush) {
           const pendingSnap = await getRoomRef('pendingActions').once('value');
           const pendingMap = pendingSnap.val() || {};
-          const actionList = Object.entries(pendingMap).filter(([, act]) =>
-            act && ((act.text && act.text.trim()) || (Array.isArray(act.rolls) && act.rolls.length > 0))
+          const actionList = Object.entries(pendingMap).filter(([pid, act]) =>
+            act && isPlayerInParty(pid) && ((act.text && act.text.trim()) || (Array.isArray(act.rolls) && act.rolls.length > 0))
           );
           if (actionList.length > 0) {
             const displayText = `⚔ Rodada ${roundNum} do Grupo:\n` + actionList.map(([, act]) => {
@@ -7163,6 +7280,191 @@ ${transcript}`
       return warns;
     }
 
+
+    // Catálogo Oficial de Perícias Não-Bélicas AD&D 2ª Edição (PHB — Tabela 37)
+    const ADND2E_NWP_CATALOG = [
+      // GERAL
+      { name: 'Agricultura', attr: 'INT', mod: 0, slots: 1, cat: 'Geral', note: 'Cultivo, colheitas e solos' },
+      { name: 'Alvenaria', attr: 'FOR', mod: -2, slots: 1, cat: 'Geral', note: 'Construção em pedra e estruturas' },
+      { name: 'Arte / Ofício', attr: 'SAB', mod: 0, slots: 1, cat: 'Geral', note: 'Escultura, desenho ou pintura' },
+      { name: 'Canto', attr: 'CAR', mod: 0, slots: 1, cat: 'Geral', note: 'Performance vocal e baladas' },
+      { name: 'Carpintaria', attr: 'FOR', mod: 0, slots: 1, cat: 'Geral', note: 'Trabalhos em madeira e reparos' },
+      { name: 'Culinária', attr: 'INT', mod: 0, slots: 1, cat: 'Geral', note: 'Preparo de refeições e provisões' },
+      { name: 'Dança', attr: 'DES', mod: 0, slots: 1, cat: 'Geral', note: 'Bailes de corte e apresentações' },
+      { name: 'Equitação (Terrestre)', attr: 'SAB', mod: 3, slots: 1, cat: 'Geral', note: 'Montaria em cavalos e combate montado' },
+      { name: 'Equitação (Alada)', attr: 'SAB', mod: -2, slots: 2, cat: 'Geral', note: 'Grifos, pégasos e montarias voadoras' },
+      { name: 'Etiqueta', attr: 'CAR', mod: 0, slots: 1, cat: 'Geral', note: 'Costumes nobres e protocolo social' },
+      { name: 'Fazer Fogo', attr: 'SAB', mod: -1, slots: 1, cat: 'Geral', note: 'Acender fogueira sem pederneira' },
+      { name: 'Ferraria', attr: 'FOR', mod: 0, slots: 1, cat: 'Geral', note: 'Ferraduras, ferramentas e metal comum' },
+      { name: 'Heráldica', attr: 'INT', mod: 0, slots: 1, cat: 'Geral', note: 'Reconhecer brasões, casas e linhagens' },
+      { name: 'Idiomas Modernos', attr: 'INT', mod: 0, slots: 1, cat: 'Geral', note: 'Falar idioma adicional contemporâneo' },
+      { name: 'Manejo de Carroça', attr: 'SAB', mod: -1, slots: 1, cat: 'Geral', note: 'Conduzir carruagens e carroças' },
+      { name: 'Marinharia / Remo', attr: 'DES', mod: -1, slots: 1, cat: 'Geral', note: 'Operar embarcações e velejar' },
+      { name: 'Mineração', attr: 'SAB', mod: -3, slots: 2, cat: 'Geral', note: 'Veios de minério e estabilidade de túneis' },
+      { name: 'Natação', attr: 'FOR', mod: 0, slots: 1, cat: 'Geral', note: 'Nadar em águas agitadas sem afundar' },
+      { name: 'Pesca', attr: 'SAB', mod: -1, slots: 1, cat: 'Geral', note: 'Capturar peixes para sustento' },
+      { name: 'Previsão do Tempo', attr: 'SAB', mod: -1, slots: 1, cat: 'Geral', note: 'Prever tempestades e mudanças climáticas' },
+      { name: 'Senso de Direção', attr: 'SAB', mod: 1, slots: 1, cat: 'Geral', note: 'Orientar-se no norte e em trilhas' },
+      { name: 'Uso de Cordas / Nós', attr: 'DES', mod: 0, slots: 1, cat: 'Geral', note: 'Nós firmes, laços e escalada assistida' },
+      // GUERREIRO
+      { name: 'Armeiro', attr: 'INT', mod: -2, slots: 2, cat: 'Guerreiro', note: 'Forjar e consertar armaduras' },
+      { name: 'Caça', attr: 'SAB', mod: -1, slots: 1, cat: 'Guerreiro', note: 'Perseguir e abater caça selvagem' },
+      { name: 'Correr', attr: 'CON', mod: -6, slots: 1, cat: 'Guerreiro', note: 'Longas distâncias em passo acelerado' },
+      { name: 'Fazer Arcos / Flechas', attr: 'DES', mod: -1, slots: 1, cat: 'Guerreiro', note: 'Fabricar arcos, flechas e virotes' },
+      { name: 'Forja de Armas', attr: 'INT', mod: -3, slots: 3, cat: 'Guerreiro', note: 'Forjar espadas, machados e lanças' },
+      { name: 'Jogatina', attr: 'CAR', mod: 0, slots: 1, cat: 'Guerreiro', note: 'Jogos de azar e dados em tavernas' },
+      { name: 'Luta às Cegas', attr: 'SAB', mod: 0, slots: 2, cat: 'Guerreiro', note: 'Reduz penalidades no escuro/invisibilidade' },
+      { name: 'Montanhismo', attr: 'SAB', mod: 0, slots: 1, cat: 'Guerreiro', note: 'Escalada alpina com cordas e pítons' },
+      { name: 'Navegação', attr: 'INT', mod: -2, slots: 1, cat: 'Guerreiro', note: 'Rotas marítimas por estrelas e mapas' },
+      { name: 'Rastreamento', attr: 'SAB', mod: 0, slots: 2, cat: 'Guerreiro', note: 'Seguir pegadas e trilhas (1 slot p/ Ranger)' },
+      { name: 'Sobrevivência (Florestas)', attr: 'INT', mod: 0, slots: 2, cat: 'Guerreiro', note: 'Abrigo, água e alimento em terreno hostil' },
+      { name: 'Tolerância', attr: 'CON', mod: 0, slots: 2, cat: 'Guerreiro', note: 'Resistir a marchas forçadas e exaustão' },
+      { name: 'Treinar Animais', attr: 'SAB', mod: 0, slots: 1, cat: 'Guerreiro', note: 'Adestrar cães, falcões ou montarias' },
+      // SACERDOTE
+      { name: 'Cura / Primeiros Socorros', attr: 'SAB', mod: -2, slots: 2, cat: 'Sacerdote', note: 'Estancar sangramento e +PV em descanso' },
+      { name: 'Engenharia', attr: 'INT', mod: -3, slots: 2, cat: 'Sacerdote', note: 'Mecanismos, pontes e armas de cerco' },
+      { name: 'Herbalismo', attr: 'INT', mod: -2, slots: 2, cat: 'Sacerdote', note: 'Identificar ervas, antídotos e venenos' },
+      { name: 'História Local', attr: 'CAR', mod: 0, slots: 1, cat: 'Sacerdote', note: 'Lendas, política e figuras da região' },
+      { name: 'Instrumento Musical', attr: 'DES', mod: -1, slots: 1, cat: 'Sacerdote', note: 'Tocar alaúde, harpa, flauta ou tambor' },
+      { name: 'Ler / Escrever', attr: 'INT', mod: 1, slots: 1, cat: 'Sacerdote', note: 'Alfabetização nos idiomas conhecidos' },
+      { name: 'Religião', attr: 'SAB', mod: 0, slots: 1, cat: 'Sacerdote', note: 'Ritos, panteões, cultos e símbolos sagrados' },
+      // MAGO
+      { name: 'Astrologia', attr: 'INT', mod: 0, slots: 2, cat: 'Mago', note: 'Ler astros, presságios e conjunções' },
+      { name: 'Conhecimento Arcano', attr: 'INT', mod: 0, slots: 1, cat: 'Mago', note: 'Identificar magias em uso e runas' },
+      { name: 'História Antiga', attr: 'INT', mod: -1, slots: 1, cat: 'Mago', note: 'Impérios perdidos, ruínas e relíquias' },
+      { name: 'Idiomas Antigos', attr: 'INT', mod: 0, slots: 1, cat: 'Mago', note: 'Decifrar línguas mortas e inscrições' },
+      { name: 'Lapidação / Gemas', attr: 'DES', mod: -2, slots: 1, cat: 'Mago', note: 'Identificar e avaliar pedras preciosas' },
+      // LADINO
+      { name: 'Acrobacia / Cambalhota', attr: 'DES', mod: 0, slots: 1, cat: 'Ladino', note: 'Reduz dano de queda e melhora esquiva' },
+      { name: 'Armar Armadilhas', attr: 'DES', mod: -1, slots: 1, cat: 'Ladino', note: 'Montar laços e armadilhas improvisadas' },
+      { name: 'Avaliação', attr: 'INT', mod: 0, slots: 1, cat: 'Ladino', note: 'Estimar valor real de tesouros e arte' },
+      { name: 'Disfarce', attr: 'CAR', mod: -1, slots: 1, cat: 'Ladino', note: 'Alterar aparência e se passar por outro' },
+      { name: 'Equilíbrio / Corda Bamba', attr: 'DES', mod: 0, slots: 1, cat: 'Ladino', note: 'Caminhar sobre beiradas estreitas e cordas' },
+      { name: 'Etiqueta de Rua / Submundo', attr: 'CAR', mod: 0, slots: 1, cat: 'Ladino', note: 'Contatos em guildas, tavernas e mercado negro' },
+      { name: 'Falsificação', attr: 'DES', mod: -1, slots: 1, cat: 'Ladino', note: 'Copiar selos, decretos e assinaturas' },
+      { name: 'Leitura Labial', attr: 'INT', mod: -2, slots: 2, cat: 'Ladino', note: 'Compreender conversas silenciosas à distância' },
+      { name: 'Malabarismo', attr: 'DES', mod: -1, slots: 1, cat: 'Ladino', note: 'Entretenimento e apanhar projéteis leves' },
+      { name: 'Saltar', attr: 'FOR', mod: 0, slots: 1, cat: 'Ladino', note: 'Pulos em distância e altura' },
+      { name: 'Ventriloquismo', attr: 'INT', mod: -2, slots: 1, cat: 'Ladino', note: 'Projetar a voz para enganar guardas' }
+    ];
+
+    let nwpCatalogFilterCat = 'Todas';
+
+    function findProficiencyInCatalog(name) {
+      const n = normalizeText(name);
+      if (!n) return null;
+      return ADND2E_NWP_CATALOG.find(p => normalizeText(p.name) === n)
+        || ADND2E_NWP_CATALOG.find(p => normalizeText(p.name).startsWith(n));
+    }
+
+    function populateNwpSuggestions() {
+      const dl = document.getElementById('adnd2eNwpSuggestions');
+      if (!dl) return;
+      dl.innerHTML = ADND2E_NWP_CATALOG
+        .map(p => `<option value="${escapeHtml(p.name)}">${p.cat} • ${p.attr}${fmtSign(p.mod)} • ${p.slots} slot${p.slots > 1 ? 's' : ''}</option>`)
+        .join('');
+    }
+
+    function applyProficiencyPresetFromInput(rawName) {
+      const match = findProficiencyInCatalog(rawName);
+      if (!match) return;
+      const attrEl = document.getElementById('profAttr');
+      const modEl = document.getElementById('profMod');
+      const slotsEl = document.getElementById('profSlots');
+      if (attrEl) attrEl.value = match.attr;
+      if (modEl) modEl.value = String(match.mod);
+      if (slotsEl) slotsEl.value = String(match.slots || 1);
+    }
+
+    function renderProficiencyCatalogList(searchText = '') {
+      const wrap = document.getElementById('nwpCatalogListWrap');
+      if (!wrap) return;
+      const q = normalizeText(searchText);
+      const existingNames = new Set((state.character.proficiencies || []).map(p => normalizeText(p.name)));
+      const filtered = ADND2E_NWP_CATALOG
+        .map((p, idx) => ({ ...p, idx }))
+        .filter(p => (nwpCatalogFilterCat === 'Todas' || p.cat === nwpCatalogFilterCat))
+        .filter(p => !q || normalizeText(`${p.name} ${p.cat} ${p.note} ${p.attr}`).includes(q));
+
+      if (!filtered.length) {
+        wrap.innerHTML = '<div class="text-center text-xs text-sepia-600 italic py-4">Nenhuma perícia encontrada para esse filtro.</div>';
+        return;
+      }
+
+      wrap.innerHTML = filtered.map(p => {
+        const base = state.character.attributes?.[p.attr] || 10;
+        const target = Math.max(1, Math.min(20, base + p.mod));
+        const hasIt = existingNames.has(normalizeText(p.name));
+        return `
+          <div class="flex items-center justify-between gap-2 bg-parchment-50 border ${hasIt ? 'border-moss-700/50 bg-moss-100/40' : 'border-sepia-300'} rounded px-2.5 py-1.5 text-xs">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1">
+                <strong class="text-sepia-900">${escapeHtml(p.name)}</strong>
+                <span class="text-[9.5px] bg-parchment-200 border border-sepia-400 text-sepia-800 px-1 rounded">${p.cat}</span>
+                <span class="text-[9.5px] font-bold text-tsrblue-800">${p.attr}${fmtSign(p.mod)} (≤${target})</span>
+                <span class="text-[9.5px] text-sepia-600">• ${p.slots} slot${p.slots > 1 ? 's' : ''}</span>
+              </div>
+              <div class="text-[10px] text-sepia-600 truncate">${escapeHtml(p.note)}</div>
+            </div>
+            <button type="button" onclick="addProficiencyFromCatalog(${p.idx})" ${hasIt ? 'disabled' : ''} class="${hasIt ? 'btn-bronze opacity-65' : 'btn-crimson'} px-2 py-1 rounded text-[10px] shrink-0">
+              ${hasIt ? '✓ Na ficha' : '+ Adicionar'}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openProficiencyCatalogModal(cat = 'Todas') {
+      nwpCatalogFilterCat = cat || 'Todas';
+      const cats = ['Todas', 'Geral', 'Guerreiro', 'Sacerdote', 'Mago', 'Ladino'];
+      const slotsInfo = computeCombinedProficiencySlots(state.character);
+      const usedSlots = (state.character.proficiencies || []).reduce((sum, p) => sum + (/gr[áa]tis/i.test(p.name) ? 0 : (parseInt(p.slots, 10) || 1)), 0);
+
+      const catBtns = cats.map(cName => {
+        const active = nwpCatalogFilterCat === cName;
+        return `<button type="button" onclick="nwpCatalogFilterCat='${cName}';openProficiencyCatalogModal('${cName}');" class="px-2 py-1 rounded text-[10.5px] border font-bold ${active ? 'bg-crimson-700 text-parchment-50 border-crimson-900' : 'btn-bronze'}">${cName}</button>`;
+      }).join('');
+
+      const bodyHtml = `
+        <div class="space-y-2.5 text-xs font-mono">
+          <div class="flex items-center justify-between gap-2 bg-parchment-50 border border-sepia-400 rounded px-2.5 py-1.5">
+            <span class="text-sepia-800">Espaços usados na ficha:</span>
+            <strong id="nwpCatalogSlotsCount" class="${usedSlots > slotsInfo.nwpSlots ? 'text-crimson-800' : 'text-tsrblue-800'}">${usedSlots}/${slotsInfo.nwpSlots} slots</strong>
+          </div>
+          <input id="nwpCatalogSearchInput" type="text" oninput="renderProficiencyCatalogList(this.value)" placeholder="Filtrar perícia (ex: Rastreamento, Cura, Etiqueta)..." class="input-parchment w-full rounded px-2.5 py-1.5 text-xs" />
+          <div class="flex flex-wrap gap-1">${catBtns}</div>
+          <div id="nwpCatalogListWrap" class="space-y-1.5 max-h-72 overflow-y-auto pr-1"></div>
+        </div>
+      `;
+
+      openModal('📋 Catálogo Oficial de Perícias Não-Bélicas (AD&D 2E)', bodyHtml, `<button type="button" onclick="closeModal()" class="btn-crimson px-4 py-1.5 rounded text-xs">Fechar</button>`);
+      renderProficiencyCatalogList('');
+    }
+
+    function addProficiencyFromCatalog(idx) {
+      const item = ADND2E_NWP_CATALOG[idx];
+      if (!item) return;
+      const already = (state.character.proficiencies || []).some(p => normalizeText(p.name) === normalizeText(item.name));
+      if (already) return;
+      state.character.proficiencies.push({
+        name: item.name,
+        attr: item.attr,
+        mod: item.mod,
+        slots: item.slots || 1
+      });
+      renderProficiencies();
+      renderRollerSelect();
+      saveState();
+      const q = document.getElementById('nwpCatalogSearchInput')?.value || '';
+      renderProficiencyCatalogList(q);
+      const slotsBadge = document.getElementById('nwpCatalogSlotsCount');
+      if (slotsBadge) {
+        const slotsInfo = computeCombinedProficiencySlots(state.character);
+        const usedSlots = (state.character.proficiencies || []).reduce((sum, p) => sum + (/gr[áa]tis/i.test(p.name) ? 0 : (parseInt(p.slots, 10) || 1)), 0);
+        slotsBadge.textContent = `${usedSlots}/${slotsInfo.nwpSlots} slots`;
+      }
+      showToast(`✓ Perícia "${item.name}" adicionada (${item.attr}${fmtSign(item.mod)})!`);
+    }
 
     // Catálogo Oficial de Armas AD&D 2ª Edição (Livro do Jogador — Tabela 44)
     const ADND2E_WEAPON_CATALOG = [
@@ -14388,25 +14690,28 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
     // =========================================================================
     // 8. RENDERIZAÇÃO DA INTERFACE
     // =========================================================================
-    function renderAll() {
+    function renderCharacterSheetOnly(preserveFocusedId = null) {
       const c = state.character;
       normalizeCharacterClasses(c);
-      document.getElementById('charName').value = c.name;
-      document.getElementById('charRace').value = c.race;
-      document.getElementById('charClass').value = c.charClass;
-      document.getElementById('charLevel').value = c.level;
-      document.getElementById('charAlignment').value = c.alignment;
-      document.getElementById('charXp').value = c.xp;
+      const setField = (id, val) => {
+        if (preserveFocusedId && id === preserveFocusedId) return;
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+      };
+      setField('charName', c.name);
+      setField('charRace', c.race);
+      setField('charClass', c.charClass);
+      setField('charLevel', c.level);
+      setField('charAlignment', c.alignment);
+      setField('charXp', c.xp);
 
       // Gênero & Idade
       const genderSel = document.getElementById('charGender');
       const genderCustomWrap = document.getElementById('charGenderCustomWrap');
-      const genderCustomInput = document.getElementById('charGenderCustom');
-      const ageInput = document.getElementById('charAge');
       if (genderSel) genderSel.value = ['Masculino', 'Feminino', 'Outro'].includes(c.gender) ? c.gender : 'Masculino';
       if (genderCustomWrap) genderCustomWrap.classList.toggle('hidden', c.gender !== 'Outro');
-      if (genderCustomInput) genderCustomInput.value = c.genderCustom || '';
-      if (ageInput) ageInput.value = c.age || 24;
+      setField('charGenderCustom', c.genderCustom || '');
+      setField('charAge', c.age || 24);
 
       // Visibilidade Classe Única vs Multiclasse / Classe Dupla
       const clsSelect = document.getElementById('charClass');
@@ -14442,44 +14747,39 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           ? 'Em Multiclasse, ajuste cada nível clicando no botão ⚔ Multi'
           : (c.classMode === 'dual' ? `Nível da Nova Classe ativa (${c.classes[1]?.name || c.charClass})` : 'Nível do Personagem');
       }
-      document.getElementById('hpCurrent').value = c.hp;
-      document.getElementById('hpMax').value = c.hpMax;
-      document.getElementById('charAC').value = c.ac;
-      document.getElementById('charThac0').value = c.thac0;
-      document.getElementById('charMove').value = c.move;
+      setField('hpCurrent', c.hp);
+      setField('hpMax', c.hpMax);
+      setField('charAC', c.ac);
+      setField('charThac0', c.thac0);
+      setField('charMove', c.move);
 
       document.getElementById('condPoisoned').checked = !!c.conditions.poisoned;
       document.getElementById('condParalyzed').checked = !!c.conditions.paralyzed;
       document.getElementById('condFear').checked = !!c.conditions.fear;
       document.getElementById('condBlessed').checked = !!c.conditions.blessed;
 
-      document.getElementById('charAbilities').value = c.abilities || '';
-      document.getElementById('charInventory').value = c.inventory || '';
-      const langInp = document.getElementById('charLanguages');
-      if (langInp) langInp.value = c.languages || 'Comum';
+      setField('charAbilities', c.abilities || '');
+      setField('charInventory', c.inventory || '');
+      setField('charLanguages', c.languages || 'Comum');
       const langBadge = document.getElementById('langsSlotsBadge');
       if (langBadge) {
         const maxLangs = 1 + getIntMods(c.attributes.INT).langs;
         const usedLangs = (c.languages || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean).length;
         langBadge.textContent = `${usedLangs}/${maxLangs}`;
       }
-      const wtInp = document.getElementById('charWeight');
-      if (wtInp) wtInp.value = parseInt(c.carriedWeight, 10) || 0;
+      setField('charWeight', parseInt(c.carriedWeight, 10) || 0);
       const descEl = document.getElementById('charDescription');
-      if (descEl && document.activeElement !== descEl) descEl.value = c.description || '';
+      if (descEl && document.activeElement !== descEl && preserveFocusedId !== 'charDescription') descEl.value = c.description || '';
       updateCharDescCounterUI();
-      document.getElementById('charCompanions').value = c.companions || '';
-      document.getElementById('charClues').value = c.clues || '';
-      document.getElementById('campaignMemory').value = state.campaignMemory;
-      document.getElementById('currentChapterInput').value = state.currentChapter;
+      setField('charCompanions', c.companions || '');
+      setField('charClues', c.clues || '');
 
-      document.getElementById('coinPL').value = c.coins.pl || 0;
-      document.getElementById('coinPO').value = c.coins.po || 0;
-      document.getElementById('coinPE').value = c.coins.pe || 0;
-      document.getElementById('coinPP').value = c.coins.pp || 0;
-      document.getElementById('coinPC').value = c.coins.pc || 0;
+      setField('coinPL', c.coins.pl || 0);
+      setField('coinPO', c.coins.po || 0);
+      setField('coinPE', c.coins.pe || 0);
+      setField('coinPP', c.coins.pp || 0);
+      setField('coinPC', c.coins.pc || 0);
 
-      updateAiStatusUI();
       updateAutoSyncUI();
       updateHpStatusUI();
       updateXpLevelUpUI();
@@ -14488,6 +14788,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       renderConsumables();
       populateSpellSuggestions();
       populateWeaponAndArmorSuggestions();
+      populateNwpSuggestions();
       renderAttributes();
       renderSaves();
       renderProficiencies();
@@ -14496,6 +14797,13 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       renderSpells();
       renderHenchmenList();
       renderRollerSelect();
+    }
+
+    function renderAll() {
+      renderCharacterSheetOnly(null);
+      document.getElementById('campaignMemory').value = state.campaignMemory;
+      document.getElementById('currentChapterInput').value = state.currentChapter;
+      updateAiStatusUI();
       renderGrimoireList();
       renderCompendiumPanel();
       renderSavedHandouts();
@@ -14581,7 +14889,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       const badge = document.getElementById('nwpSlotsBadge');
       if (badge) {
         const slots = computeCombinedProficiencySlots(state.character);
-        const used = (state.character.proficiencies || []).filter(p => !/gr[áa]tis/i.test(p.name)).length;
+        const used = (state.character.proficiencies || []).reduce((sum, p) => sum + (/gr[áa]tis/i.test(p.name) ? 0 : (parseInt(p.slots, 10) || 1)), 0);
         badge.textContent = `${used}/${slots.nwpSlots} slots`;
         badge.className = `text-[9.5px] font-mono border px-1.5 py-0.5 rounded shrink-0 ${
           used > slots.nwpSlots
@@ -14600,7 +14908,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         return `
           <div class="flex items-center justify-between gap-1.5 bg-parchment-50 border border-sepia-400/70 rounded px-2 py-1.5 font-mono text-xs">
             <button onclick="executeRollUnderTest('${safeName}', ${target}, 0, shouldAutoSendManualRoll())" class="flex-1 text-left truncate hover:text-crimson-700 font-medium" title="Rolar 1d20 ≤ ${target}">
-              🎲 ${escapeHtml(p.name)} <span class="text-[10px] text-sepia-600">(${p.attr}${fmtSign(p.mod)})</span>
+              🎲 ${escapeHtml(p.name)} <span class="text-[10px] text-sepia-600">(${p.attr}${fmtSign(p.mod)}${(parseInt(p.slots, 10) || 1) > 1 ? ` • ${p.slots}sl` : ''})</span>
             </button>
             <span class="text-[11px] font-bold text-tsrblue-800 bg-tsrblue-100 px-1.5 py-0.5 rounded">≤${target}</span>
             <button onclick="openEditProfModal(${idx})" class="text-[10px] text-tsrblue-700 hover:underline px-0.5" title="Editar perícia">✏️</button>
@@ -15597,6 +15905,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
                   <div class="flex items-center gap-2">
                     <div class="text-[10px] uppercase tracking-widest text-crimson-800 font-display font-bold">${isHumanMsg ? '🎭 Mestre (Humano)' : '✒ Mestre (AD&amp;D 2E)'}${msg.editedAt ? ' <span class="font-mono font-normal text-[9px] text-sepia-600">(editado)</span>' : ''}</div>
                     ${(isHumanMsg && isActingAsHumanDm() && msg._fbKey) ? `<button type="button" onclick="openEditHumanDmMessageModal(${msgIdx})" class="text-[9.5px] font-mono text-tsrblue-700 hover:underline" title="Editar esta narração publicada">✏️ Editar</button>` : ''}
+                    ${cleanText ? `<button type="button" onclick="copyDmMessageText(${msgIdx})" class="no-print text-[10px] font-mono text-sepia-600 hover:text-crimson-800 transition" title="Copiar texto desta narração">📋</button><button type="button" onclick="openPinMessageToCluesModal(${msgIdx})" class="no-print text-[10px] font-mono text-sepia-600 hover:text-tsrblue-800 transition" title="Salvar trecho nas Pistas, Rumores & Missões (Dossiê)">📌</button>` : ''}
                   </div>
                   ${Array.isArray(msg.compendiumConsults) && msg.compendiumConsults.length > 0 ? (() => {
                     const antiSpoiler = state.compendiumConfig?.antiSpoiler !== false;
@@ -15677,6 +15986,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       } else {
         container.scrollTop = container.scrollHeight;
       }
+      updateScrollBottomBtn();
     }
 
     // =========================================================================
@@ -15848,7 +16158,32 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       }
     });
 
-    function openModal(title, bodyHtml, actionsHtml) {
+    let modalBackdropLocked = false;
+    const BASE_DOC_TITLE = 'Grimório do Mestre v17 — AD&D 2ª Edição (Solo & Online PbP)';
+    let bgUnreadCount = 0;
+
+    function isCoarsePointerDevice() {
+      return Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    }
+
+    function updateDocumentTitleBadge() {
+      document.title = bgUnreadCount > 0 ? `(${bgUnreadCount}) ${BASE_DOC_TITLE}` : BASE_DOC_TITLE;
+    }
+
+    function incrementBgUnreadTitle() {
+      bgUnreadCount += 1;
+      updateDocumentTitleBadge();
+    }
+
+    function clearBgUnreadTitle() {
+      if (bgUnreadCount > 0) {
+        bgUnreadCount = 0;
+        updateDocumentTitleBadge();
+      }
+    }
+
+    function openModal(title, bodyHtml, actionsHtml, options = {}) {
+      modalBackdropLocked = Boolean(options && options.lockBackdrop);
       document.getElementById('modalTitle').textContent = title;
       document.getElementById('modalBody').innerHTML = bodyHtml;
       document.getElementById('modalActions').innerHTML = actionsHtml;
@@ -15856,7 +16191,197 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
     }
 
     function closeModal() {
+      modalBackdropLocked = false;
       document.getElementById('modalOverlay').classList.add('hidden');
+    }
+
+    // ---- v17: Rascunho automático + Auto-expansão da caixa de texto ----
+    function getDraftStorageKey() {
+      if (isOnlineMode()) return `adnd2e_draft_${mpState.roomCode}_${mpState.activeSubTab || 'chronicle'}`;
+      return 'adnd2e_draft_solo';
+    }
+
+    function autoResizePlayerInput() {
+      const el = document.getElementById('playerInput');
+      if (!el) return;
+      el.style.height = 'auto';
+      const maxH = 132;
+      const nextH = Math.min(maxH, Math.max(46, el.scrollHeight));
+      el.style.height = `${nextH}px`;
+      el.style.overflowY = el.scrollHeight > maxH ? 'auto' : 'hidden';
+    }
+
+    function savePlayerDraft() {
+      const el = document.getElementById('playerInput');
+      if (!el) return;
+      const key = getDraftStorageKey();
+      try {
+        if (el.value) localStorage.setItem(key, el.value);
+        else localStorage.removeItem(key);
+      } catch {}
+    }
+
+    function clearPlayerDraft() {
+      try { localStorage.removeItem(getDraftStorageKey()); } catch {}
+      const el = document.getElementById('playerInput');
+      if (el) {
+        el.style.height = '';
+        el.style.overflowY = 'hidden';
+      }
+    }
+
+    function loadPlayerDraft() {
+      const el = document.getElementById('playerInput');
+      if (!el) return;
+      try {
+        const saved = localStorage.getItem(getDraftStorageKey()) || '';
+        el.value = saved;
+        autoResizePlayerInput();
+      } catch {}
+    }
+
+    // ---- v17: Botão flutuante ⬇ Fim na Crônica / Chat ----
+    function getActiveChatScrollEl() {
+      if (isOnlineMode() && mpState.activeSubTab === 'ooc') {
+        return document.getElementById('oocChatContainer');
+      }
+      return document.getElementById('chatContainer');
+    }
+
+    function updateScrollBottomBtn() {
+      const btn = document.getElementById('btnScrollChatBottom');
+      const box = getActiveChatScrollEl();
+      if (!btn || !box) return;
+      const distFromBottom = box.scrollHeight - box.scrollTop - box.clientHeight;
+      btn.classList.toggle('hidden', distFromBottom < 140);
+    }
+
+    function scrollActiveChatToBottom() {
+      const box = getActiveChatScrollEl();
+      if (!box) return;
+      box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+      setTimeout(updateScrollBottomBtn, 320);
+    }
+
+    // ---- v17: Dado Rápido 1 toque (d4 a d100) ----
+    function rollQuickGenericDie(formula) {
+      const inp = document.getElementById('genericDiceInput');
+      if (inp) inp.value = formula;
+      const res = rollFormula(formula);
+      const msg = `🎲 Dado Livre (${formula}): ${res.total} (${res.detail})`;
+      recordRollHistory(`Dado Livre (${formula})`, msg, null);
+      appendSystemMessage(msg);
+    }
+
+    // ---- v17: Copiar Narração & Salvar Trecho nas Pistas (Dossiê) ----
+    function copyDmMessageText(msgIdx) {
+      const msg = state.messages[msgIdx];
+      if (!msg) return;
+      const parsed = parseDMMessage(msg.text || '');
+      const clean = (parsed.cleanText || msg.text || '').trim();
+      if (!clean) return;
+      copyTextToClipboard(clean, '📋 Narração copiada para a área de transferência!');
+    }
+
+    function openPinMessageToCluesModal(msgIdx) {
+      const msg = state.messages[msgIdx];
+      if (!msg) return;
+      const parsed = parseDMMessage(msg.text || '');
+      const clean = (parsed.cleanText || msg.text || '').trim();
+      const snippet = clean.length > 420 ? clean.slice(0, 420).trim() + '...' : clean;
+      const bodyHtml = `
+        <div class="space-y-2.5 text-xs font-mono">
+          <p class="text-sepia-700">Edite ou resuma o trecho abaixo antes de salvar em <strong>Dossiê → Pistas, Rumores &amp; Missões</strong>:</p>
+          <textarea id="pinClueSnippetInput" rows="5" class="input-parchment w-full rounded p-2 text-xs leading-relaxed">${escapeHtml(snippet)}</textarea>
+        </div>
+      `;
+      openModal(
+        '📌 Salvar nas Pistas (Dossiê)',
+        bodyHtml,
+        `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+         <button type="button" onclick="confirmPinMessageToClues()" class="btn-tsrblue px-4 py-1.5 rounded text-xs">📌 Salvar nas Pistas</button>`
+      );
+    }
+
+    function confirmPinMessageToClues() {
+      const txt = (document.getElementById('pinClueSnippetInput')?.value || '').trim();
+      if (!txt) { closeModal(); return; }
+      const cur = (state.character.clues || '').trim();
+      const stamp = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+      const entry = `[${stamp}] ${txt}`;
+      state.character.clues = cur ? `${cur}\n\n${entry}` : entry;
+      const ta = document.getElementById('charClues');
+      if (ta) ta.value = state.character.clues;
+      saveState();
+      closeModal();
+      showToast('📌 Trecho salvo em Dossiê → Pistas, Rumores & Missões!');
+    }
+
+    // ---- v17: Ajuste Rápido de Dano / Cura no Card de PV ----
+    function openQuickHpModal() {
+      const c = state.character;
+      const bodyHtml = `
+        <div class="space-y-3 text-xs font-mono">
+          <div class="bg-parchment-50 border border-crimson-700/40 rounded p-2.5 flex items-center justify-between">
+            <span class="text-sepia-800">PV Atual de <strong>${escapeHtml(c.name || 'Personagem')}</strong>:</span>
+            <span class="text-sm font-bold text-crimson-800">❤ ${c.hp} / ${c.hpMax}</span>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-sepia-700 uppercase mb-1">Valor de Dano ou Cura</label>
+            <input id="quickHpAmountInput" type="number" placeholder="Ex: 8 (ou -8 para dano direto)" class="input-parchment w-full rounded px-2.5 py-2 text-sm font-bold text-center" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="applyQuickHpModal('damage')" class="btn-crimson py-2 rounded text-xs font-bold">🩸 Aplicar Dano (-)</button>
+            <button type="button" onclick="applyQuickHpModal('heal')" class="bg-moss-700 hover:brightness-110 text-parchment-50 border border-moss-800 py-2 rounded text-xs font-bold">💚 Aplicar Cura (+)</button>
+          </div>
+          <div class="flex flex-wrap justify-center gap-1.5 pt-1 border-t border-sepia-300">
+            <button type="button" onclick="adjustHp(-10);closeModal();showToast('🩸 -10 PV aplicados.');" class="btn-bronze px-2 py-1 rounded text-[10.5px] text-crimson-800">-10</button>
+            <button type="button" onclick="adjustHp(-5);closeModal();showToast('🩸 -5 PV aplicados.');" class="btn-bronze px-2 py-1 rounded text-[10.5px] text-crimson-800">-5</button>
+            <button type="button" onclick="adjustHp(-2);closeModal();showToast('🩸 -2 PV aplicados.');" class="btn-bronze px-2 py-1 rounded text-[10.5px] text-crimson-800">-2</button>
+            <button type="button" onclick="adjustHp(5);closeModal();showToast('💚 +5 PV curados.');" class="btn-bronze px-2 py-1 rounded text-[10.5px] text-moss-800">+5</button>
+            <button type="button" onclick="adjustHp(10);closeModal();showToast('💚 +10 PV curados.');" class="btn-bronze px-2 py-1 rounded text-[10.5px] text-moss-800">+10</button>
+            <button type="button" onclick="adjustHp(state.character.hpMax - state.character.hp);closeModal();showToast('💚 PV restaurados ao máximo!');" class="btn-tsrblue px-2 py-1 rounded text-[10.5px]">Máx</button>
+          </div>
+        </div>
+      `;
+      openModal(
+        '❤ Ajuste Rápido de Pontos de Vida',
+        bodyHtml,
+        `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Fechar</button>`
+      );
+      setTimeout(() => {
+        const inp = document.getElementById('quickHpAmountInput');
+        if (inp) {
+          inp.focus();
+          inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              const raw = parseInt(inp.value, 10);
+              if (!isNaN(raw) && raw !== 0) {
+                applyQuickHpModal(raw < 0 ? 'damage' : 'heal');
+              }
+            }
+          });
+        }
+      }, 60);
+    }
+
+    function applyQuickHpModal(mode) {
+      const inp = document.getElementById('quickHpAmountInput');
+      const raw = parseInt(inp?.value, 10);
+      if (isNaN(raw) || raw === 0) {
+        showToast('Digite um valor numérico diferente de zero.', true);
+        return;
+      }
+      const mag = Math.abs(raw);
+      const delta = mode === 'damage' ? -mag : mag;
+      const before = state.character.hp;
+      adjustHp(delta);
+      closeModal();
+      showToast(delta < 0
+        ? `🩸 Dano de ${mag} PV aplicado (${before} → ${state.character.hp}/${state.character.hpMax}).`
+        : `💚 Cura de +${mag} PV aplicada (${before} → ${state.character.hp}/${state.character.hpMax}).`
+      );
     }
 
     // ==================== MOTOR DE SEMENTES ALEATÓRIAS DE ABERTURA (OSR) ====================
@@ -16485,9 +17010,22 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       }).join('');
 
       openModal(
-        '👥 Slots Locais de Personagens',
-        `<p class="text-[11px] font-mono text-sepia-700">Guarde até 5 fichas localmente (útil para campanhas solo paralelas ou seguidores/henchmen). Salve sua ficha atual antes de trocar.</p>
-         <div class="space-y-1.5 font-mono">${cards}</div>`,
+        '👥 Slots &amp; Portabilidade de Ficha',
+        `<div class="space-y-2.5 font-mono">
+           <div class="bg-tsrblue-100/50 border border-tsrblue-700/40 rounded p-2 space-y-1.5">
+             <div class="text-[10px] font-display font-bold text-tsrblue-800 uppercase">📋 Ficha Individual (${escapeHtml(state.character.name || 'Atual')})</div>
+             <div class="flex flex-wrap gap-1.5">
+               <button type="button" onclick="exportSingleCharacterJson()" class="btn-tsrblue px-2.5 py-1 rounded text-[10.5px]" title="Exportar somente esta ficha (.json) sem a crônica">⬇ Exportar Ficha (.json)</button>
+               <label class="btn-bronze px-2.5 py-1 rounded text-[10.5px] cursor-pointer" title="Importar ficha individual (.json) mantendo a campanha atual">
+                 ⬆ Importar Ficha (.json)
+                 <input type="file" accept=".json" onchange="handleImportSingleCharacterFile(this)" class="hidden" />
+               </label>
+               <button type="button" onclick="printCharacterSheet()" class="btn-bronze px-2.5 py-1 rounded text-[10.5px]" title="Imprimir ou salvar em PDF apenas a ficha deste personagem">🖨 Imprimir / PDF Ficha</button>
+             </div>
+           </div>
+           <p class="text-[10.5px] text-sepia-700">Guarde até 5 fichas localmente (útil para campanhas solo paralelas ou seguidores). Salve sua ficha atual antes de trocar.</p>
+           <div class="space-y-1.5">${cards}</div>
+         </div>`,
         `<button type="button" onclick="closeModal()" class="btn-crimson px-4 py-1.5 rounded text-xs">Fechar</button>`
       );
     }
@@ -16649,6 +17187,170 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       return htmlStr.replace(/(<[^>]+>)|([^<]+)/g, (m, tag, txt) => tag ? tag : txt.replace(re, '<mark class="chronicle-hit">$1</mark>'));
     }
 
+    // ---- Exportar / Importar Ficha Individual (.json) & Ficha Imprimível (AD&D 2E) ----
+    function exportSingleCharacterJson() {
+      const c = state.character;
+      const data = JSON.stringify({
+        system: 'ADND_2E',
+        type: 'adnd2e_character_v1',
+        exportedAt: new Date().toISOString(),
+        character: c
+      }, null, 2);
+      const safeSlug = (c.name || 'personagem').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      const fileName = `ficha_${safeSlug}_adnd2e.json`;
+      try {
+        const blob = new Blob([data], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showToast(`📋 Ficha "${c.name || 'Personagem'}" exportada (.json)!`);
+      } catch {
+        openModal(
+          '📋 Ficha JSON (Modo WebView)',
+          `<p class="text-xs font-mono text-sepia-700">Copie o JSON da ficha abaixo:</p>
+           <textarea id="fallbackJsonArea" rows="10" readonly class="input-parchment w-full rounded p-2 text-[11px]">${escapeHtml(data)}</textarea>`,
+          `<button type="button" onclick="copyFallbackJson()" class="btn-crimson px-3.5 py-1.5 rounded text-xs">📋 Copiar JSON</button>
+           <button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Fechar</button>`
+        );
+      }
+    }
+
+    async function handleImportSingleCharacterFile(inputEl) {
+      const file = inputEl?.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const importedChar = (parsed && parsed.character && typeof parsed.character === 'object')
+          ? parsed.character
+          : ((parsed && parsed.attributes && typeof parsed.attributes === 'object') ? parsed : null);
+        if (!importedChar) {
+          throw new Error('Arquivo não contém uma ficha válida de AD&D 2E.');
+        }
+        state.character = { ...createDefaultCharacter(), ...importedChar };
+        normalizeCharacterClasses(state.character);
+        renderAll();
+        saveState();
+        closeModal();
+        showToast(`📋 Ficha "${state.character.name || 'Personagem'}" importada com sucesso (crônica preservada)!`);
+      } catch (err) {
+        showToast(`Erro ao importar ficha: ${err.message}`, true);
+      } finally {
+        if (inputEl) inputEl.value = '';
+      }
+    }
+
+    function printCharacterSheet() {
+      const c = state.character;
+      normalizeCharacterClasses(c);
+      const a = c.attributes || {};
+      const s = c.saves || {};
+      const strDisplay = (a.FOR === 18 && c.strExc) ? `18/${c.strExc}` : String(a.FOR || 10);
+      const armName = (ADND2E_ARMOR_DATA[c.armor || 'none'] || ADND2E_ARMOR_DATA.none).name + (c.armorMagicBonus ? ` +${c.armorMagicBonus}` : '');
+      const shdName = (c.shield && c.shield !== 'none') ? ((ADND2E_SHIELD_DATA[c.shield]?.name || c.shield) + (c.shieldMagicBonus ? ` +${c.shieldMagicBonus}` : '')) : 'Sem Escudo';
+
+      const wpnsHtml = (c.weapons || []).length
+        ? (c.weapons || []).map(w => `<tr><td style="border:1px solid #8c6b45;padding:4px 6px;"><strong>${escapeHtml(w.name)}</strong></td><td style="border:1px solid #8c6b45;padding:4px 6px;text-align:center;">${w.type === 'ranged' ? 'Dist.' : 'Corpo'}</td><td style="border:1px solid #8c6b45;padding:4px 6px;text-align:center;">${fmtSign(w.bonus || 0)}</td><td style="border:1px solid #8c6b45;padding:4px 6px;text-align:center;">${escapeHtml(w.dmgSM || '1d6')} / ${escapeHtml(w.dmgL || '1d6')}</td><td style="border:1px solid #8c6b45;padding:4px 6px;text-align:center;">${escapeHtml(w.rof || '1')}</td><td style="border:1px solid #8c6b45;padding:4px 6px;text-align:center;">${w.speed ?? 5}</td></tr>`).join('')
+        : '<tr><td colspan="6" style="border:1px solid #8c6b45;padding:4px 6px;font-style:italic;">Nenhuma arma registrada.</td></tr>';
+
+      const profsHtml = (c.proficiencies || []).length
+        ? (c.proficiencies || []).map(p => {
+            const tgt = Math.max(1, Math.min(20, (a[p.attr] || 10) + (parseInt(p.mod, 10) || 0)));
+            return `${escapeHtml(p.name)} (${p.attr}${fmtSign(p.mod)} → ≤${tgt})`;
+          }).join(' • ')
+        : 'Nenhuma';
+
+      const thiefStr = formatThiefSkillsSummaryForDM(c);
+      const spellsList = (c.spells || []).map(sp => `${sp.circle}º ${sp.name}${sp.cast ? ' (usada)' : ''}`).join(', ');
+      const coins = c.coins || { pl: 0, po: 0, pe: 0, pp: 0, pc: 0 };
+
+      const container = document.getElementById('printSheetContainer');
+      if (!container) return;
+      container.innerHTML = `
+        <div style="max-width:780px;margin:0 auto;font-size:12px;line-height:1.45;color:#1a120b;">
+          <div style="border-bottom:2px solid #7b211e;padding-bottom:8px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;">
+            <div>
+              <div style="font-family:'Cinzel',Georgia,serif;font-size:20px;font-weight:700;color:#7b211e;">${escapeHtml(c.name || 'Aventureiro')}</div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#3b2613;">
+                ${escapeHtml(c.race)} ${escapeHtml(getCharacterClassDisplay(c))} • Tendência: ${escapeHtml(c.alignment)} • ${escapeHtml(getCharacterGenderLabel(c))}, ${c.age || 24} anos • XP: ${escapeHtml(getCharacterTotalXpDisplay(c))}
+              </div>
+            </div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;text-align:right;color:#52381d;">
+              AD&amp;D 2ª Edição<br/>Grimório do Mestre
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;font-family:'IBM Plex Mono',monospace;text-align:center;">
+            <div style="border:1.5px solid #7b211e;padding:6px;border-radius:4px;"><div style="font-size:9px;text-transform:uppercase;color:#7b211e;">Pontos de Vida</div><div style="font-size:16px;font-weight:700;">${c.hp} / ${c.hpMax}</div></div>
+            <div style="border:1.5px solid #1e3a5f;padding:6px;border-radius:4px;"><div style="font-size:9px;text-transform:uppercase;color:#1e3a5f;">Classe de Armadura</div><div style="font-size:16px;font-weight:700;">${c.ac}</div></div>
+            <div style="border:1.5px solid #52381d;padding:6px;border-radius:4px;"><div style="font-size:9px;text-transform:uppercase;color:#52381d;">TAC0 / THAC0</div><div style="font-size:16px;font-weight:700;">${c.thac0}</div></div>
+            <div style="border:1.5px solid #52381d;padding:6px;border-radius:4px;"><div style="font-size:9px;text-transform:uppercase;color:#52381d;">Movimento (MV)</div><div style="font-size:16px;font-weight:700;">${c.move}</div></div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div style="border:1px solid #8c6b45;padding:8px;border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:11px;">
+              <div style="font-family:'Cinzel',Georgia,serif;font-weight:700;color:#7b211e;margin-bottom:4px;text-transform:uppercase;">Atributos</div>
+              <div><strong>FOR:</strong> ${strDisplay} (Atq ${fmtSign(getStrMods(a.FOR, c.strExc).hit)}, Dano ${fmtSign(getStrMods(a.FOR, c.strExc).dmg)})</div>
+              <div><strong>DES:</strong> ${a.DES} (Proj ${fmtSign(getDexMods(a.DES).missile)}, Def ${fmtSign(getDexMods(a.DES).def)})</div>
+              <div><strong>CON:</strong> ${a.CON} (PV ${fmtSign(characterIsWarrior(c) ? getConMods(a.CON).hpWar : getConMods(a.CON).hp)}/nv, CS ${getConMods(a.CON).sysShock}%)</div>
+              <div><strong>INT:</strong> ${a.INT} (+${getIntMods(a.INT).langs} idiomas, Aprender ${getIntMods(a.INT).learnPct}%)</div>
+              <div><strong>SAB:</strong> ${a.SAB} (Def. Mágica ${fmtSign(getWisMods(a.SAB).magDef)})</div>
+              <div><strong>CAR:</strong> ${a.CAR} (Reação ${fmtSign(getChaMods(a.CAR).react)}, Seg. ${getChaMods(a.CAR).hench})</div>
+            </div>
+            <div style="border:1px solid #8c6b45;padding:8px;border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:11px;">
+              <div style="font-family:'Cinzel',Georgia,serif;font-weight:700;color:#7b211e;margin-bottom:4px;text-transform:uppercase;">Jogadas de Proteção (1d20 ≥)</div>
+              <div><strong>Paralisia / Veneno / Morte:</strong> ${s.PPDM}</div>
+              <div><strong>Bastão / Cajado / Varinha:</strong> ${s.BCV}</div>
+              <div><strong>Petrificação / Polimorfismo:</strong> ${s.PP}</div>
+              <div><strong>Sopro de Dragão:</strong> ${s.SD}</div>
+              <div><strong>Magia:</strong> ${s.MAG}</div>
+              <div style="margin-top:5px;border-top:1px solid #cdb88b;padding-top:4px;"><strong>Defesa:</strong> ${escapeHtml(armName)} • ${escapeHtml(shdName)}${c.magicGearNote ? ` • ${escapeHtml(c.magicGearNote)}` : ''}</div>
+            </div>
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <div style="font-family:'Cinzel',Georgia,serif;font-weight:700;color:#7b211e;margin-bottom:4px;text-transform:uppercase;">Armamento</div>
+            <table style="width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',monospace;font-size:10.5px;">
+              <thead><tr style="background:#f3e9cf;"><th style="border:1px solid #8c6b45;padding:4px 6px;text-align:left;">Arma</th><th style="border:1px solid #8c6b45;padding:4px 6px;">Tipo</th><th style="border:1px solid #8c6b45;padding:4px 6px;">Acerto</th><th style="border:1px solid #8c6b45;padding:4px 6px;">Dano (P/M / G)</th><th style="border:1px solid #8c6b45;padding:4px 6px;">#AT</th><th style="border:1px solid #8c6b45;padding:4px 6px;">FV</th></tr></thead>
+              <tbody>${wpnsHtml}</tbody>
+            </table>
+          </div>
+
+          <div style="border:1px solid #8c6b45;padding:8px;border-radius:4px;margin-bottom:10px;font-size:11.5px;">
+            <div><strong>Perícias Não-Bélicas:</strong> ${profsHtml}</div>
+            ${thiefStr ? `<div style="margin-top:4px;"><strong>Habilidades de Ladrão / Furtividade:</strong> ${escapeHtml(thiefStr)}</div>` : ''}
+            <div style="margin-top:4px;"><strong>Idiomas:</strong> ${escapeHtml(c.languages || 'Comum')}</div>
+            ${spellsList ? `<div style="margin-top:4px;"><strong>Magias Memorizadas:</strong> ${escapeHtml(spellsList)}</div>` : ''}
+            ${c.abilities ? `<div style="margin-top:4px;white-space:pre-wrap;"><strong>Habilidades Raciais &amp; Classe:</strong>\n${escapeHtml(c.abilities)}</div>` : ''}
+          </div>
+
+          <div style="border:1px solid #8c6b45;padding:8px;border-radius:4px;margin-bottom:10px;font-size:11.5px;">
+            <div><strong>Moedas:</strong> ${coins.pl} PL, ${coins.po} PO, ${coins.pe} PE, ${coins.pp} PP, ${coins.pc} PC</div>
+            <div style="margin-top:4px;white-space:pre-wrap;"><strong>Equipamento &amp; Mochila:</strong> ${escapeHtml(c.inventory || 'Padrão')}</div>
+          </div>
+
+          ${c.description && c.description.trim() ? `
+          <div style="border:1px solid #8c6b45;padding:8px;border-radius:4px;font-size:12px;">
+            <div style="font-family:'Cinzel',Georgia,serif;font-weight:700;color:#7b211e;margin-bottom:4px;text-transform:uppercase;">Descrição &amp; Histórico</div>
+            <div style="white-space:pre-wrap;">${escapeHtml(c.description.trim())}</div>
+          </div>` : ''}
+        </div>
+      `;
+
+      closeModal();
+      document.body.classList.add('printing-sheet');
+      setTimeout(() => {
+        window.print();
+        setTimeout(() => {
+          document.body.classList.remove('printing-sheet');
+        }, 1200);
+      }, 150);
+    }
+
     // ---- Exportação Completa (JSON v2, Markdown .md & Impressão/PDF) ----
     function openExportModal() {
       const bodyHtml = `
@@ -16663,9 +17365,19 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
             <div class="text-[10px] text-sepia-700">Exporta a crônica e a memória em texto limpo para ler fora do app.</div>
           </button>
           <button type="button" onclick="printCampaignAsPdf()" class="w-full text-left btn-bronze p-2.5 rounded space-y-0.5">
-            <div class="font-bold text-moss-800">🖨 Imprimir / Salvar PDF (Chrome)</div>
+            <div class="font-bold text-moss-800">🖨 Imprimir / Salvar PDF da Crônica</div>
             <div class="text-[10px] text-sepia-700">Abre a visualização limpa de livro da crônica pronta para salvar em PDF.</div>
           </button>
+          <div class="pt-1.5 border-t border-sepia-300 grid grid-cols-2 gap-1.5">
+            <button type="button" onclick="exportSingleCharacterJson()" class="text-left btn-bronze p-2 rounded space-y-0.5">
+              <div class="font-bold text-tsrblue-800">📋 Só a Ficha (.json)</div>
+              <div class="text-[9.5px] text-sepia-700">Leva o herói p/ outro aparelho</div>
+            </button>
+            <button type="button" onclick="printCharacterSheet()" class="text-left btn-bronze p-2 rounded space-y-0.5">
+              <div class="font-bold text-crimson-800">🖨 PDF Só da Ficha</div>
+              <div class="text-[9.5px] text-sepia-700">Ficha AD&amp;D 2E imprimível</div>
+            </button>
+          </div>
         </div>
       `;
       openModal('⬇ Exportar Campanha & Backup', bodyHtml, `<button type="button" onclick="closeModal()" class="btn-crimson px-4 py-1.5 rounded text-xs">Fechar</button>`);
@@ -16796,7 +17508,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       }, 3200);
     }
 
-    function saveState() {
+    function saveState(skipFirebaseSync = false) {
       try {
         const soloData = isOnlineMode() && mpState.soloSnapshot
           ? mpState.soloSnapshot
@@ -16829,7 +17541,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       } catch (e) {
         console.warn('Falha ao salvar no localStorage:', e);
       }
-      if (isOnlineMode()) {
+      if (isOnlineMode() && !skipFirebaseSync) {
         scheduleSyncMySheetToFirebase();
       }
     }
@@ -16955,7 +17667,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
             <label class="block text-[10px] font-bold text-sepia-700 uppercase mb-0.5">Nome da Perícia</label>
             <input id="editProfName" type="text" value="${escapeHtml(p.name)}" class="input-parchment w-full rounded px-2 py-1 text-xs" />
           </div>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-3 gap-2">
             <div>
               <label class="block text-[10px] text-sepia-700 uppercase mb-0.5">Atributo</label>
               <select id="editProfAttr" class="input-parchment w-full rounded px-2 py-1 text-xs">
@@ -16965,6 +17677,10 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
             <div>
               <label class="block text-[10px] text-sepia-700 uppercase mb-0.5">Modificador</label>
               <input id="editProfMod" type="number" min="-6" max="6" value="${parseInt(p.mod, 10) || 0}" class="input-parchment w-full rounded px-2 py-1 text-xs text-center font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-sepia-700 uppercase mb-0.5">Slots</label>
+              <input id="editProfSlots" type="number" min="1" max="3" value="${parseInt(p.slots, 10) || 1}" class="input-parchment w-full rounded px-2 py-1 text-xs text-center font-bold" />
             </div>
           </div>
         </div>
@@ -16985,7 +17701,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       state.character.proficiencies[idx] = {
         name,
         attr: document.getElementById('editProfAttr')?.value || 'SAB',
-        mod: parseInt(document.getElementById('editProfMod')?.value, 10) || 0
+        mod: parseInt(document.getElementById('editProfMod')?.value, 10) || 0,
+        slots: Math.max(1, Math.min(3, parseInt(document.getElementById('editProfSlots')?.value, 10) || 1))
       };
       renderProficiencies();
       renderRollerSelect();
@@ -17504,13 +18221,18 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       document.getElementById('btnAddProfToggle').addEventListener('click', () => {
         document.getElementById('addProfForm').classList.toggle('hidden');
       });
+      document.getElementById('profName')?.addEventListener('change', e => {
+        applyProficiencyPresetFromInput(e.target.value);
+      });
       document.getElementById('btnSaveProf').addEventListener('click', () => {
         const name = document.getElementById('profName').value.trim();
         const attr = document.getElementById('profAttr').value;
         const mod = parseInt(document.getElementById('profMod').value, 10) || 0;
+        const slots = Math.max(1, Math.min(3, parseInt(document.getElementById('profSlots')?.value, 10) || 1));
         if (!name) return;
-        state.character.proficiencies.push({ name, attr, mod });
+        state.character.proficiencies.push({ name, attr, mod, slots });
         document.getElementById('profName').value = '';
+        if (document.getElementById('profSlots')) document.getElementById('profSlots').value = '1';
         document.getElementById('addProfForm').classList.add('hidden');
         renderProficiencies();
         renderRollerSelect();
@@ -17685,6 +18407,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         const text = input.value.trim();
         if (!text) return;
         input.value = '';
+        clearPlayerDraft();
         playDiceFeedback('send');
         if (isOnlineMode() && mpState.activeSubTab === 'ooc') {
           postOocMessage(text);
@@ -17695,12 +18418,47 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         }
       });
 
-      document.getElementById('playerInput').addEventListener('keydown', e => {
-        if (e.key === 'Enter' && !e.shiftKey) {
+      const playerInputEl = document.getElementById('playerInput');
+      playerInputEl.addEventListener('input', () => {
+        autoResizePlayerInput();
+        savePlayerDraft();
+      });
+      playerInputEl.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey && !isCoarsePointerDevice()) {
           e.preventDefault();
           document.getElementById('chatForm').dispatchEvent(new Event('submit'));
         }
       });
+
+      // Botão flutuante ⬇ Fim ao rolar Crônica / OOC
+      document.getElementById('chatContainer')?.addEventListener('scroll', updateScrollBottomBtn, { passive: true });
+      document.getElementById('oocChatContainer')?.addEventListener('scroll', updateScrollBottomBtn, { passive: true });
+
+      // Fechar modal com Esc ou toque fora da caixa (bloqueado quando lockBackdrop está ativo)
+      document.getElementById('modalOverlay')?.addEventListener('click', e => {
+        if (e.target === e.currentTarget && !modalBackdropLocked) {
+          closeModal();
+        }
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          const overlay = document.getElementById('modalOverlay');
+          if (overlay && !overlay.classList.contains('hidden') && !modalBackdropLocked) {
+            closeModal();
+          }
+        }
+      });
+
+      // Ao voltar para a aba: limpa contador do título e atualiza presença com throttle leve (30s)
+      const handleTabReturn = () => {
+        if (document.hidden) return;
+        clearBgUnreadTitle();
+        if (isOnlineMode() && (Date.now() - lastPresencePingTs >= 30000)) {
+          touchMyLastSeen();
+        }
+      };
+      document.addEventListener('visibilitychange', handleTabReturn);
+      window.addEventListener('focus', handleTabReturn);
 
       document.getElementById('btnToggleCompendiumAuto').addEventListener('click', toggleCompendiumAutoConsult);
       document.getElementById('btnToggleCompendiumSpoiler').addEventListener('click', toggleCompendiumAntiSpoiler);
@@ -17730,6 +18488,11 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       });
       window.addEventListener('online', updateConnectionBannerUI);
       window.addEventListener('offline', updateConnectionBannerUI);
+      window.addEventListener('afterprint', () => {
+        document.body.classList.remove('printing-sheet');
+        const ps = document.getElementById('printSheetContainer');
+        if (ps) ps.innerHTML = '';
+      });
 
       document.getElementById('inputImportJson').addEventListener('change', async e => {
         const file = e.target.files[0];
@@ -17803,6 +18566,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       getOrCreatePlayerId();
       initEvents();
       renderAll();
+      updateMultiplayerHeaderUI();
+      loadPlayerDraft();
       updateConnectionBannerUI();
       await loadGrimoireDocsFromDB();
       await loadCompendiumMetadataFromDB();

@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="Grimório 2E" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%237b211e%27%2F%3E%3Cpath%20d%3D%27M32%208L12%2017v15c0%2013.5%208.5%2023.5%2020%2026%2011.5-2.5%2020-12.5%2020-26V17L32%208z%27%20fill%3D%27%235e1715%27%20stroke%3D%27%23f7f0dc%27%20stroke-width%3D%273.2%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20d%3D%27M32%2018v26M22%2029h20%27%20stroke%3D%27%23f7f0dc%27%20stroke-width%3D%273.5%27%20stroke-linecap%3D%27round%27%2F%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2729%27%20r%3D%273.2%27%20fill%3D%27%23dfb86c%27%2F%3E%3C%2Fsvg%3E" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%237b211e%27%2F%3E%3Cpath%20d%3D%27M32%208L12%2017v15c0%2013.5%208.5%2023.5%2020%2026%2011.5-2.5%2020-12.5%2020-26V17L32%208z%27%20fill%3D%27%235e1715%27%20stroke%3D%27%23f7f0dc%27%20stroke-width%3D%273.2%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20d%3D%27M32%2018v26M22%2029h20%27%20stroke%3D%27%23f7f0dc%27%20stroke-width%3D%273.5%27%20stroke-linecap%3D%27round%27%2F%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2729%27%20r%3D%273.2%27%20fill%3D%27%23dfb86c%27%2F%3E%3C%2Fsvg%3E" />
-  <title>Grimório do Mestre v17 — AD&amp;D 2ª Edição (Solo &amp; Online PbP)</title>
+  <title>Grimório do Mestre v18 — AD&amp;D 2ª Edição (Solo &amp; Online PbP)</title>
 
   <!-- Google Fonts: Cinzel (Títulos Clássicos 90s), EB Garamond (Leitura Narrativa), IBM Plex Mono (Dados/Tabelas) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -995,7 +995,7 @@
                   <button type="button" onclick="openSpellCatalogModal('memorize')" class="text-[10px] btn-bronze px-1.5 py-0.5 rounded font-bold" title="Abrir lista completa de Magias AD&D 2E (1º–9º círculo) filtrável por tradição e círculo">
                     📋 Lista
                   </button>
-                  <button type="button" onclick="openSpellbookModal()" class="text-[10px] btn-bronze px-1.5 py-0.5 rounded" title="Gerenciar Magias Conhecidas (Grimório) e rolar % de Aprender Pergaminho (INT)">
+                  <button type="button" onclick="openSpellbookModal()" class="text-[10px] btn-bronze px-1.5 py-0.5 rounded" title="Gerenciar Magias Conhecidas (Grimório), auto-preencher magias arcanas e rolar % de Aprender Pergaminho (INT)">
                     📖 Grimório
                   </button>
                   <button type="button" onclick="restAndMemorize()" class="text-[10px] btn-tsrblue px-1.5 py-0.5 rounded" title="Restaura magias memorizadas e recupera PV de descanso">
@@ -16159,7 +16159,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
     });
 
     let modalBackdropLocked = false;
-    const BASE_DOC_TITLE = 'Grimório do Mestre v17 — AD&D 2ª Edição (Solo & Online PbP)';
+    const BASE_DOC_TITLE = 'Grimório do Mestre v18 — AD&D 2ª Edição (Solo & Online PbP)';
     let bgUnreadCount = 0;
 
     function isCoarsePointerDevice() {
@@ -17712,12 +17712,197 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
     }
 
     // ---- Grimório de Magias Conhecidas vs. Memorizadas ----
+    function getTargetArcaneSlotsForAutoFill(c = state.character) {
+      const det = computeCombinedSpellSlotsDetailed(c);
+      if (!det.hasArcane) return null;
+      const baseSlots = (!det.hasDivine && Array.isArray(c.spellSlots) && c.spellSlots.some(v => (parseInt(v, 10) || 0) > 0))
+        ? c.spellSlots.slice(0, 9).map(v => Math.max(0, parseInt(v, 10) || 0))
+        : det.arcane.slice(0, 9).map(v => Math.max(0, parseInt(v, 10) || 0));
+
+      const intM = getIntMods(c.attributes?.INT || 10);
+      const maxIntCircle = intM.maxSpell || 0;
+      return baseSlots.map((cnt, idx) => {
+        const circle = idx + 1;
+        if (cnt <= 0) return 0;
+        if (state.autoSyncSheet !== false && maxIntCircle > 0 && circle > maxIntCircle) return 0;
+        return cnt;
+      });
+    }
+
+    function normalizeSchoolName2E(raw) {
+      const n = normalizeText(raw || '').trim();
+      if (n === 'transmutacao') return 'alteracao';
+      return n;
+    }
+
+    function isSpellOpposedForSpecialist(spellSchool, circle, c = state.character) {
+      if (!c || !characterHasClass(c, 'Especialista', true) || !c.specialistSchool) return false;
+      const specMeta = SPECIALIST_SCHOOLS[c.specialistSchool];
+      if (!specMeta || !specMeta.opp) return false;
+      const spellParts = String(spellSchool || '').split('/').map(s => normalizeSchoolName2E(s)).filter(Boolean);
+      if (!spellParts.length) return false;
+      const oppList = specMeta.opp.split(',').map(s => normalizeSchoolName2E(s)).filter(Boolean);
+      for (const opp of oppList) {
+        if (opp === 'adivinhacao maior') {
+          if (circle >= 5 && spellParts.includes('adivinhacao')) return true;
+        } else if (spellParts.includes(opp)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function spellMatchesSpecialistSchool(spellSchool, c = state.character) {
+      if (!c || !characterHasClass(c, 'Especialista', true) || !c.specialistSchool) return false;
+      const targetSch = normalizeSchoolName2E(c.specialistSchool);
+      const spellParts = String(spellSchool || '').split('/').map(s => normalizeSchoolName2E(s)).filter(Boolean);
+      return spellParts.includes(targetSch);
+    }
+
+    function shuffleArrayCopy(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function requestAutoFillArcaneSpellbook() {
+      const c = state.character;
+      const targetSlots = getTargetArcaneSlotsForAutoFill(c);
+      if (!targetSlots || !targetSlots.some(v => v > 0)) {
+        showToast('Auto-preenchimento disponível apenas para conjuradores arcanos com espaços ativos (Mago, Especialista ou Bardo Nv.2+). Magias divinas já são todas conhecidas.', true);
+        return;
+      }
+
+      if (!Array.isArray(c.spellbook)) c.spellbook = [];
+      const existingArcane = c.spellbook.filter(sp => (sp.tradition || inferSpellTradition(sp.name, c)) !== 'Divina');
+      if (existingArcane.length === 0) {
+        executeAutoFillArcaneSpellbook('fill');
+        return;
+      }
+
+      const slotsSummary = targetSlots
+        .map((cnt, idx) => cnt > 0 ? `${idx + 1}º: ${cnt}` : '')
+        .filter(Boolean)
+        .join(' • ');
+
+      openModal(
+        '✨ Auto-Preencher Grimório Arcano',
+        `<div class="space-y-2.5 text-xs font-mono text-sepia-900">
+           <p>Seu Grimório já possui <strong>${existingArcane.length}</strong> magia(s) arcana(s) registrada(s).</p>
+           <div class="bg-tsrblue-100/60 border border-tsrblue-700/40 rounded p-2 text-[11px]">
+             <strong>Limite de conjuração por círculo:</strong> ${escapeHtml(slotsSummary)}
+           </div>
+           <p class="text-[11px] text-sepia-700">Escolha se deseja manter as magias atuais e apenas completar o que falta em cada círculo, ou gerar um novo Grimório do zero nessa quantidade:</p>
+         </div>`,
+        `<button type="button" onclick="openSpellbookModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+         <button type="button" onclick="executeAutoFillArcaneSpellbook('fill')" class="btn-tsrblue px-3 py-1.5 rounded text-xs">+ Completar Faltantes</button>
+         <button type="button" onclick="executeAutoFillArcaneSpellbook('replace')" class="btn-crimson px-3.5 py-1.5 rounded text-xs">↻ Substituir Grimório</button>`
+      );
+    }
+
+    function executeAutoFillArcaneSpellbook(mode = 'fill') {
+      const c = state.character;
+      const targetSlots = getTargetArcaneSlotsForAutoFill(c);
+      if (!targetSlots || !targetSlots.some(v => v > 0)) {
+        showToast('Nenhum espaço arcano disponível para preencher o Grimório.', true);
+        openSpellbookModal();
+        return;
+      }
+
+      if (!Array.isArray(c.spellbook)) c.spellbook = [];
+      if (mode === 'replace') {
+        c.spellbook = c.spellbook.filter(sp => (sp.tradition || inferSpellTradition(sp.name, c)) === 'Divina');
+      }
+
+      const detailedArcaneSet = new Set(
+        ADND2E_SPELLS_DB
+          .filter(sp => /arcan/i.test(String(sp.type || 'Arcana')))
+          .map(sp => normalizeText(sp.name))
+      );
+
+      const usedNames = new Set(c.spellbook.map(sp => normalizeText(sp.name)));
+      let addedCount = 0;
+      const circleReport = [];
+
+      for (let circle = 1; circle <= 9; circle++) {
+        const limit = targetSlots[circle - 1] || 0;
+        if (limit <= 0) continue;
+
+        const currentInCircle = c.spellbook.filter(sp =>
+          (parseInt(sp.circle, 10) || 1) === circle &&
+          (sp.tradition || inferSpellTradition(sp.name, c)) !== 'Divina'
+        );
+        const needed = Math.max(0, limit - currentInCircle.length);
+        if (needed <= 0) continue;
+
+        // Monta pool oficial de magias arcanas deste círculo (PHB AD&D 2E) respeitando escolas vedadas de Especialista
+        const rawCandidates = ADND2E_PHB_SPELL_INDEX
+          .filter(row => row[0] === circle && row[1] === 'A')
+          .map(row => ({ circle: row[0], name: row[2], en: row[3], school: row[4] }))
+          .filter(sp => !usedNames.has(normalizeText(sp.name)))
+          .filter(sp => !isSpellOpposedForSpecialist(sp.school, circle, c));
+
+        const picked = [];
+        const pickSpell = (sp) => {
+          const nk = normalizeText(sp.name);
+          if (usedNames.has(nk)) return false;
+          usedNames.add(nk);
+          picked.push(sp);
+          c.spellbook.push({ circle, name: sp.name, tradition: 'Arcana' });
+          addedCount++;
+          return true;
+        };
+
+        // Se for Mago Especialista e o círculo ainda não tiver magia da escola escolhida, garante 1 da escola
+        if (characterHasClass(c, 'Especialista', true) && c.specialistSchool) {
+          const hasSpecInCircle = currentInCircle.some(cur => {
+            const idxMatch = ADND2E_PHB_SPELL_INDEX.find(r => r[0] === circle && r[1] === 'A' && normalizeText(r[2]) === normalizeText(cur.name));
+            return idxMatch ? spellMatchesSpecialistSchool(idxMatch[4], c) : false;
+          });
+          if (!hasSpecInCircle && picked.length < needed) {
+            const specPool = shuffleArrayCopy(rawCandidates.filter(sp => spellMatchesSpecialistSchool(sp.school, c)));
+            if (specPool.length) pickSpell(specPool[0]);
+          }
+        }
+
+        // Prioriza magias clássicas com regras completas embutidas, depois completa com demais magias oficiais do PHB
+        const detailedPool = shuffleArrayCopy(rawCandidates.filter(sp => detailedArcaneSet.has(normalizeText(sp.name))));
+        const otherPool = shuffleArrayCopy(rawCandidates.filter(sp => !detailedArcaneSet.has(normalizeText(sp.name))));
+
+        for (const sp of [...detailedPool, ...otherPool]) {
+          if (picked.length >= needed) break;
+          pickSpell(sp);
+        }
+
+        if (picked.length > 0) {
+          circleReport.push(`${circle}º:+${picked.length}`);
+        }
+      }
+
+      if (addedCount > 0) {
+        saveState();
+        openSpellbookModal();
+        showToast(`✨ Grimório arcano preenchido (+${addedCount} magia${addedCount > 1 ? 's' : ''}: ${circleReport.join(', ')})!`);
+      } else {
+        openSpellbookModal();
+        showToast('Todos os círculos arcanos já possuem ao menos a quantidade de magias de conjuração. Use "↻ Substituir Grimório" se quiser sortear novas.');
+      }
+    }
+
     function openSpellbookModal() {
       const c = state.character;
       if (!Array.isArray(c.spellbook)) c.spellbook = [];
       const intM = getIntMods(c.attributes.INT);
       const isSpec = characterHasClass(c, 'Especialista', true);
       const learnPct = Math.min(99, (intM.learnPct || 0) + (isSpec ? 15 : 0));
+      const arcaneSlots = getTargetArcaneSlotsForAutoFill(c);
+      const hasArcaneAutoFill = Boolean(arcaneSlots && arcaneSlots.some(v => v > 0));
+      const arcaneSummary = hasArcaneAutoFill
+        ? arcaneSlots.map((v, i) => v > 0 ? `${i + 1}º:${v}` : '').filter(Boolean).join(' • ')
+        : '';
 
       const sorted = c.spellbook
         .map((sp, idx) => ({ ...sp, idx }))
@@ -17735,7 +17920,19 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
               </div>
             </div>
           `).join('')
-        : '<div class="text-[11px] italic text-sepia-600 text-center py-3">Nenhuma magia cadastrada no seu Grimório de conhecidas. Adicione abaixo ou role para aprender de um pergaminho!</div>';
+        : '<div class="text-[11px] italic text-sepia-600 text-center py-3">Nenhuma magia cadastrada no seu Grimório de conhecidas. Adicione abaixo, role para aprender de um pergaminho ou use ✨ Auto-Preencher!</div>';
+
+      const autoFillBoxHtml = hasArcaneAutoFill
+        ? `<div class="bg-parchment-50 border border-tsrblue-700/40 rounded p-2 flex flex-wrap items-center justify-between gap-2">
+             <div class="min-w-0">
+               <div class="text-[10px] font-display font-bold text-tsrblue-800 uppercase">✨ Preenchimento Rápido (Arcanas)</div>
+               <div class="text-[10px] text-sepia-700">Preenche pelo limite de conjuração: <strong>${escapeHtml(arcaneSummary)}</strong>${isSpec && c.specialistSchool ? ` • ${escapeHtml(c.specialistSchool)}` : ''}</div>
+             </div>
+             <button type="button" onclick="requestAutoFillArcaneSpellbook()" class="btn-tsrblue px-2.5 py-1 rounded text-[10.5px] shrink-0" title="Preenche automaticamente o Grimório com magias arcanas oficiais até o limite de espaços de conjuração de cada círculo">✨ Auto-Preencher</button>
+           </div>`
+        : `<div class="text-[10px] text-sepia-700 bg-parchment-200/70 border border-sepia-400/70 rounded px-2 py-1.5">
+             ℹ️ O auto-preenchimento do Grimório é exclusivo para conjuradores <strong>arcanos</strong> com espaços ativos (Mago, Especialista e Bardo Nv.2+); conjuradores divinos já conhecem todas as magias de suas esferas.
+           </div>`;
 
       const bodyHtml = `
         <div class="space-y-3 text-xs font-mono">
@@ -17743,6 +17940,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
             <div><strong>INT ${c.attributes.INT}:</strong> Círculo Máx. <strong>${intM.maxSpell}º</strong> • Chance de Aprender Pergaminho: <strong>${learnPct}%</strong>${isSpec ? ' (+15% Especialista)' : ''}</div>
             <div class="text-[10px] text-sepia-700">Separe as magias escritas no seu Grimório das magias memorizadas para o dia.</div>
           </div>
+
+          ${autoFillBoxHtml}
 
           <div class="bg-parchment-50 border border-sepia-400 rounded p-2.5 space-y-2">
             <div class="text-[10px] font-display font-bold text-crimson-800 uppercase">Adicionar ou Aprender Magia</div>

@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="Grimório 2E" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%237b211e%27%2F%3E%3Cpath%20d%3D%27M32%208L12%2017v15c0%2013.5%208.5%2023.5%2020%2026%2011.5-2.5%2020-12.5%2020-26V17L32%208z%27%20fill%3D%27%235e1715%27%20stroke%3D%27%23f7f0dc%27%20stroke-width%3D%273.2%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20d%3D%27M32%2018v26M22%2029h20%27%20stroke%3D%27%23f7f0dc%27%20stroke-width%3D%273.5%27%20stroke-linecap%3D%27round%27%2F%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2729%27%20r%3D%273.2%27%20fill%3D%27%23dfb86c%27%2F%3E%3C%2Fsvg%3E" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%237b211e%27%2F%3E%3Cpath%20d%3D%27M32%208L12%2017v15c0%2013.5%208.5%2023.5%2020%2026%2011.5-2.5%2020-12.5%2020-26V17L32%208z%27%20fill%3D%27%235e1715%27%20stroke%3D%27%23f7f0dc%27%20stroke-width%3D%273.2%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20d%3D%27M32%2018v26M22%2029h20%27%20stroke%3D%27%23f7f0dc%27%20stroke-width%3D%273.5%27%20stroke-linecap%3D%27round%27%2F%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2729%27%20r%3D%273.2%27%20fill%3D%27%23dfb86c%27%2F%3E%3C%2Fsvg%3E" />
-  <title>Grimório do Mestre v18 — AD&amp;D 2ª Edição (Solo &amp; Online PbP)</title>
+  <title>Grimório do Mestre Final — AD&amp;D 2ª Edição (Solo &amp; Online PbP)</title>
 
   <!-- Google Fonts: Cinzel (Títulos Clássicos 90s), EB Garamond (Leitura Narrativa), IBM Plex Mono (Dados/Tabelas) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -7776,7 +7776,7 @@ ${transcript}`
       return 2;
     }
 
-    function executeBackstabAttack(msgIdx = -1) {
+    function executeBackstabAttack(msgIdx = -1, overrideTarget = null) {
       const c = state.character;
       const mult = getThiefBackstabMultiplier(c);
       if (!mult) {
@@ -7784,21 +7784,93 @@ ${transcript}`
         return;
       }
       const meleeWpn = (c.weapons || []).find(w => w.type !== 'ranged') || { name: 'Espada Curta', type: 'melee', bonus: 0, dmgBonus: 0, dmgSM: '1d6', dmgL: '1d8', proficient: true };
-      const msg = msgIdx >= 0 ? state.messages[msgIdx] : null;
-      const enemies = msg?.combatData?.enemies || [];
-      const firstEn = enemies[0] || null;
-      const targetName = firstEn ? firstEn.name : '';
-      const targetAC = firstEn ? firstEn.ac : null;
+      const aliveEnemies = getAliveCombatEnemies(msgIdx);
 
-      executeAttackRoll(meleeWpn.name, meleeWpn.bonus, 'melee', 4, targetAC, meleeWpn, true, {
-        targetName,
-        targetSize: 'auto',
+      if (!overrideTarget && aliveEnemies.length >= 2) {
+        openBackstabTargetModal(msgIdx);
+        return;
+      }
+
+      const chosen = overrideTarget || (aliveEnemies[0] ? { targetName: aliveEnemies[0].name, targetAC: aliveEnemies[0].ac } : { targetName: '', targetAC: null });
+      if (msgIdx >= 0) combatUiSubmenu[msgIdx] = null;
+
+      executeAttackRoll(meleeWpn.name, meleeWpn.bonus, 'melee', 4, chosen.targetAC, meleeWpn, true, {
+        targetName: chosen.targetName || '',
+        targetSize: chosen.targetSize || 'auto',
         backstabMult: mult,
         initNote: `[ATAQUE FURTIVO AD&D 2E: +4 acerto pelas costas, dano base x${mult} (sem bônus de escudo/DES do alvo)]`
       });
     }
 
-    function executePaladinLayOnHands() {
+    function openBackstabTargetModal(msgIdx = -1) {
+      const c = state.character;
+      const mult = getThiefBackstabMultiplier(c) || 2;
+      const meleeList = (c.weapons || []).map((w, i) => ({ ...w, idx: i })).filter(w => w.type !== 'ranged');
+      const aliveEnemies = getAliveCombatEnemies(msgIdx);
+
+      const wpnSelHtml = meleeList.length > 1
+        ? `<div>
+             <label class="block text-[10px] font-bold text-sepia-700 uppercase mb-0.5">Arma Corpo a Corpo</label>
+             <select id="backstabWpnSel" class="input-parchment w-full rounded px-2 py-1 text-xs">
+               ${meleeList.map(w => `<option value="${w.idx}">${escapeHtml(w.name)} (P/M ${escapeHtml(w.dmgSM)} • G ${escapeHtml(w.dmgL)})</option>`).join('')}
+             </select>
+           </div>`
+        : '';
+
+      const enemiesHtml = aliveEnemies.map((e, i) => `
+        <label class="flex items-center justify-between gap-2 bg-parchment-50 border border-sepia-400 rounded px-2.5 py-1.5 cursor-pointer hover:bg-parchment-200/70">
+          <span class="flex items-center gap-2 min-w-0">
+            <input type="radio" name="backstabEnemyRadio" value="${i}" ${i === 0 ? 'checked' : ''} class="accent-red-800" />
+            <span class="truncate"><strong>${escapeHtml(e.name)}</strong>${e.ac !== null && e.ac !== undefined ? ` <span class="text-tsrblue-800">(CA ${e.ac})</span>` : ''}</span>
+          </span>
+          <span class="text-[10px] shrink-0">${e.statusIcon} ${escapeHtml(e.statusLabel)}</span>
+        </label>
+      `).join('');
+
+      const bodyHtml = `
+        <div class="space-y-2.5 text-xs font-mono">
+          <div class="bg-crimson-100/80 border border-crimson-700/40 rounded p-2 text-crimson-900">
+            <strong>🗡 Ataque Furtivo (x${mult}):</strong> +4 no acerto pelas costas, dano base multiplicado por ${mult} (alvo sem escudo/DES).
+          </div>
+          ${wpnSelHtml}
+          <div class="space-y-1">
+            <label class="block text-[10px] font-bold text-crimson-800 uppercase">Escolha o Alvo</label>
+            ${enemiesHtml}
+          </div>
+        </div>
+      `;
+      openModal(
+        '🗡 Alvo do Ataque Furtivo',
+        bodyHtml,
+        `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+         <button type="button" onclick="confirmBackstabTargetModal(${msgIdx})" class="btn-crimson px-4 py-1.5 rounded text-xs">🗡 Atacar Furtivamente</button>`
+      );
+    }
+
+    function confirmBackstabTargetModal(msgIdx = -1) {
+      const aliveEnemies = getAliveCombatEnemies(msgIdx);
+      const checked = document.querySelector('input[name="backstabEnemyRadio"]:checked');
+      const idx = checked ? parseInt(checked.value, 10) : 0;
+      const en = aliveEnemies[idx] || aliveEnemies[0] || null;
+      const wpnSel = document.getElementById('backstabWpnSel');
+      const wpnIdx = wpnSel ? parseInt(wpnSel.value, 10) : -1;
+      closeModal();
+      if (wpnIdx >= 0 && state.character.weapons[wpnIdx]) {
+        const w = state.character.weapons[wpnIdx];
+        const mult = getThiefBackstabMultiplier(state.character) || 2;
+        if (msgIdx >= 0) combatUiSubmenu[msgIdx] = null;
+        executeAttackRoll(w.name, w.bonus, 'melee', 4, en ? en.ac : null, w, true, {
+          targetName: en ? en.name : '',
+          targetSize: 'auto',
+          backstabMult: mult,
+          initNote: `[ATAQUE FURTIVO AD&D 2E: +4 acerto pelas costas, dano base x${mult} (sem bônus de escudo/DES do alvo)]`
+        });
+        return;
+      }
+      executeBackstabAttack(msgIdx, { targetName: en ? en.name : '', targetAC: en ? en.ac : null });
+    }
+
+    function executePaladinLayOnHands(targetAlly = null) {
       const c = state.character;
       const pal = getActiveClassEntries(c, true).find(cl => cl.name === 'Paladino');
       if (!pal) {
@@ -7809,16 +7881,66 @@ ${transcript}`
         showToast('Imposição de Mãos já usada hoje! Recarrega após um Descanso Completo.', true);
         return;
       }
+
+      const allies = getAvailableAlliesList();
+      if (!targetAlly && allies.length > 1) {
+        // Pré-seleciona o aliado mais ferido
+        let defaultIdx = 0;
+        let worstMissing = -1;
+        allies.forEach((al, idx) => {
+          const miss = (al.hpMax || 0) - (al.hp || 0);
+          if (miss > worstMissing) { worstMissing = miss; defaultIdx = idx; }
+        });
+        const healAmt = (parseInt(pal.level, 10) || 1) * 2;
+        const listHtml = allies.map((al, i) => `
+          <label class="flex items-center justify-between gap-2 bg-parchment-50 border border-moss-700/40 rounded px-2.5 py-1.5 cursor-pointer hover:bg-moss-100/50">
+            <span class="flex items-center gap-2 min-w-0">
+              <input type="radio" name="layHandsAllyRadio" value="${i}" ${i === defaultIdx ? 'checked' : ''} class="accent-green-800" />
+              <span class="truncate"><strong>${escapeHtml(al.name)}</strong>${al.isSelf ? ' <span class="text-[9.5px] text-tsrblue-800">(você)</span>' : (al.sub ? ` <span class="text-[9.5px] text-sepia-600">(${escapeHtml(al.sub)})</span>` : '')}</span>
+            </span>
+            <span class="text-[10.5px] font-bold text-crimson-800 shrink-0">❤ ${al.hp}/${al.hpMax}</span>
+          </label>
+        `).join('');
+        openModal(
+          `✨ Imposição de Mãos (+${healAmt} PV)`,
+          `<div class="space-y-2.5 text-xs font-mono">
+             <p class="text-sepia-800">Escolha quem tocar para restaurar até <strong>${healAmt} PV</strong> (1x/dia):</p>
+             <div class="space-y-1">${listHtml}</div>
+             <input id="layHandsCustomTarget" type="text" placeholder="Ou digite outro alvo/NPC tocado (opcional)..." class="input-parchment w-full rounded px-2 py-1 text-xs" />
+           </div>`,
+          `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+           <button type="button" onclick="confirmLayOnHandsTargetModal()" class="btn-tsrblue px-4 py-1.5 rounded text-xs">✨ Curar Alvo</button>`
+        );
+        return;
+      }
+
+      const chosen = targetAlly || { name: c.name, isSelf: true };
       const healAmt = (parseInt(pal.level, 10) || 1) * 2;
       c.layOnHandsUsed = true;
-      const prevHp = c.hp;
-      c.hp = Math.min(c.hpMax, (parseInt(c.hp, 10) || 0) + healAmt);
-      if (c.hp > 0) c.stabilized = false;
+
+      let msg = '';
+      if (chosen.isSelf) {
+        const prevHp = c.hp;
+        c.hp = Math.min(c.hpMax, (parseInt(c.hp, 10) || 0) + healAmt);
+        if (c.hp > 0) c.stabilized = false;
+        msg = `✨ Imposição de Mãos (Paladino Nv.${pal.level}): cura até ${healAmt} PV em ${c.name} (1x/dia). PV ${prevHp} → ${c.hp}/${c.hpMax}.`;
+      } else {
+        msg = `✨ Imposição de Mãos (Paladino Nv.${pal.level}): ${c.name} toca ${chosen.name} e restaura até +${healAmt} PV (1x/dia).`;
+      }
       renderAll();
       saveState();
-      const msg = `✨ Imposição de Mãos (Paladino Nv.${pal.level}): cura até ${healAmt} PV (1x/dia). ${c.name}: PV ${prevHp} → ${c.hp}/${c.hpMax}.`;
       appendSystemMessage(msg);
-      sendToKeeper(`[IMPOSIÇÃO DE MÃOS AD&D 2E] ${msg}`, true);
+      sendToKeeper(`[IMPOSIÇÃO DE MÃOS AD&D 2E] ${msg} (Aplique esta cura ESTRITAMENTE a ${chosen.name}.)`, true);
+    }
+
+    function confirmLayOnHandsTargetModal() {
+      const custom = (document.getElementById('layHandsCustomTarget')?.value || '').trim();
+      const allies = getAvailableAlliesList();
+      const checked = document.querySelector('input[name="layHandsAllyRadio"]:checked');
+      const idx = checked ? parseInt(checked.value, 10) : 0;
+      const chosen = custom ? { name: custom, isSelf: false } : (allies[idx] || { name: state.character.name, isSelf: true });
+      closeModal();
+      executePaladinLayOnHands(chosen);
     }
 
     async function executeBardInspireAllies() {
@@ -9685,18 +9807,37 @@ ${transcript}`
     function executeFullRoundWeaponAttack(weaponObj, sitMod = 0, targetAC = null, extraOpts = {}) {
       const roundNum = extraOpts.roundNum || (getCurrentCombatTracker().round || 1);
       const numAttacks = getAttacksCountForRound(weaponObj?.rof || '1', roundNum);
+      const perTargets = Array.isArray(extraOpts.perAttackTargets) && extraOpts.perAttackTargets.length
+        ? extraOpts.perAttackTargets
+        : null;
       if (numAttacks <= 1) {
-        return executeAttackRoll(weaponObj.name, weaponObj.bonus, weaponObj.type, sitMod, targetAC, weaponObj, true, extraOpts);
+        const t0 = perTargets ? perTargets[0] : null;
+        return executeAttackRoll(
+          weaponObj.name,
+          weaponObj.bonus,
+          weaponObj.type,
+          sitMod,
+          t0 ? t0.targetAC : targetAC,
+          weaponObj,
+          true,
+          t0 ? { ...extraOpts, targetName: t0.targetName } : extraOpts
+        );
       }
       const summaries = [];
       for (let i = 1; i <= numAttacks; i++) {
-        const r = executeAttackRoll(weaponObj.name, weaponObj.bonus, weaponObj.type, sitMod, targetAC, weaponObj, false, {
+        const ti = perTargets ? (perTargets[i - 1] || perTargets[0]) : null;
+        const atkTargetName = ti ? ti.targetName : (extraOpts.targetName || '');
+        const atkTargetAC = ti ? ti.targetAC : targetAC;
+        const r = executeAttackRoll(weaponObj.name, weaponObj.bonus, weaponObj.type, sitMod, atkTargetAC, weaponObj, false, {
           ...extraOpts,
+          targetName: atkTargetName,
           initNote: i === 1 ? (extraOpts.initNote || '') : ''
         });
-        summaries.push(`Ataque ${i}/${numAttacks}: ${r.summaryText.replace(/^\[ATAQUE \+ DANO AD&D 2E\]\s*/, '')}`);
+        summaries.push(`Ataque ${i}/${numAttacks}${atkTargetName ? ` → ${atkTargetName}` : ''}: ${r.summaryText.replace(/^\[ATAQUE \+ DANO AD&D 2E\]\s*/, '')}`);
       }
-      const combinedPrompt = `[ATAQUE MÚLTIPLO AD&D 2E — ${numAttacks} ataques (#AT ${weaponObj.rof}, Rodada ${roundNum})]\n` + summaries.join('\n');
+      const combinedPrompt = `[ATAQUE MÚLTIPLO AD&D 2E — ${numAttacks} ataques (#AT ${weaponObj.rof}, Rodada ${roundNum})]\n` +
+        summaries.join('\n') +
+        `\nREGRA DE ALVOS: Aplique o dano de cada ataque ESTRITAMENTE ao respectivo alvo indicado acima (nunca some dano de alvos diferentes em um só inimigo).`;
       sendToKeeper(combinedPrompt, true);
     }
 
@@ -13066,11 +13207,873 @@ ${sampleText}`
         .join('');
     }
 
-    function castMemorizedSpell(spellIdx, targetName = '', initNote = '', ignoreArmorWarning = false) {
+    // ==================== MOTOR DE SELEÇÃO INTELIGENTE DE ALVOS (AD&D 2E) ====================
+    let pendingTargetAction = null;
+
+    function getAliveCombatEnemies(msgIdx = -1) {
+      const tr = getCurrentCombatTracker();
+      const trEnemies = Array.isArray(tr?.enemies) ? tr.enemies : [];
+      const msgEnemies = (msgIdx >= 0 && Array.isArray(state.messages[msgIdx]?.combatData?.enemies))
+        ? state.messages[msgIdx].combatData.enemies
+        : [];
+
+      const out = [];
+      if (tr?.active && trEnemies.length) {
+        trEnemies.forEach((e, idx) => {
+          if (e && !e.defeated && (e.hp === undefined || e.hp > 0)) {
+            const st = getEnemyNarrativeStatus(e);
+            out.push({
+              name: e.name,
+              ac: e.ac !== undefined ? e.ac : null,
+              statusIcon: st.icon,
+              statusLabel: st.label,
+              origIdx: idx
+            });
+          }
+        });
+        if (out.length) return out;
+      }
+
+      if (msgEnemies.length) {
+        msgEnemies.forEach((e, idx) => {
+          const match = trEnemies.find(te => enemyNameMatchScore(te.name, e.name) >= 60);
+          if (match && (match.defeated || (typeof match.hp === 'number' && match.hp <= 0))) return;
+          const st = getEnemyNarrativeStatus(match || e);
+          out.push({
+            name: e.name,
+            ac: e.ac !== undefined ? e.ac : (match?.ac ?? null),
+            statusIcon: st.icon,
+            statusLabel: st.label,
+            origIdx: idx
+          });
+        });
+      }
+      return out;
+    }
+
+    function getAvailableAlliesList() {
+      const c = state.character;
+      const list = [];
+      const seen = new Set();
+      const pushAlly = (name, hp, hpMax, isSelf = false, sub = '') => {
+        const clean = String(name || '').trim();
+        if (!clean) return;
+        const nk = normalizeText(clean);
+        if (seen.has(nk)) return;
+        seen.add(nk);
+        list.push({
+          name: clean,
+          hp: hp !== undefined && hp !== null ? hp : '?',
+          hpMax: hpMax !== undefined && hpMax !== null ? hpMax : '?',
+          isSelf,
+          sub
+        });
+      };
+
+      pushAlly(c.name || 'Aventureiro', c.hp, c.hpMax, true, 'você');
+
+      if (isOnlineMode()) {
+        for (const [pid, pdata] of getPartyPlayerEntries()) {
+          if (pid === mpState.playerId) continue;
+          const ch = pdata?.character;
+          if (ch) pushAlly(ch.name || pdata.name || 'Aliado', ch.hp, ch.hpMax, false, ch.charClass || 'Grupo');
+        }
+      }
+
+      if (Array.isArray(c.henchmen)) {
+        for (const h of c.henchmen) {
+          if (h && h.name) pushAlly(h.name, h.hp, h.hpMax, false, h.role || 'Aliado');
+        }
+      }
+      return list;
+    }
+
+    function getSpellTargetingProfile(spellName, casterLevel = 1) {
+      const lvl = Math.max(1, parseInt(casterLevel, 10) || 1);
+      const norm = normalizeText(spellName || '');
+      const sp = findSpellInCatalog(spellName);
+
+      // 1. Projéteis múltiplos distribuíveis
+      if (norm.includes('misseis magicos') || norm.includes('missil magico') || norm.includes('magic missile')) {
+        const count = Math.min(5, 1 + Math.floor((lvl - 1) / 2));
+        return {
+          mode: 'multi_projectile',
+          count,
+          unitLabel: 'Míssil',
+          dmgFormula: '1d4+1',
+          autoHit: true,
+          badge: `🎯 ${count} míssil${count > 1 ? 'eis' : ''}`,
+          hint: `Distribua os ${count} míssil${count > 1 ? 'eis' : ''} (1d4+1 cada, acerto automático) entre os alvos — você pode concentrar no mesmo inimigo ou dividir.`
+        };
+      }
+      if (norm.includes('chuva de meteoros') || norm.includes('meteor swarm')) {
+        return {
+          mode: 'multi_projectile',
+          count: 4,
+          unitLabel: 'Meteoro',
+          dmgFormula: '',
+          autoHit: false,
+          badge: '🎯 4 meteoros',
+          hint: 'Distribua os 4 meteoros (ou esferas menores) entre os alvos desejados.'
+        };
+      }
+
+      // 2. Magias puramente pessoais / utilitárias sem seleção de criatura
+      if (/^(?:escudo|shield|reflexos|mirror image|falsa aparencia|change self|porta dimensional|dimension door|detectar magia|detect magic|identificacao|identify|compreender idiomas|comprehend languages|pedra magica|magical stone|detectar o mal|detect evil|detectar invisibilidade|detect invisibility|ler magia|read magic|teletransporte|teleport|contingencia|contingency|visao da verdade|true seeing|transformacao de tenser|tenser'?s transformation)$/.test(norm)) {
+        return { mode: 'self', badge: '👤 Pessoal', hint: 'Efeito pessoal ou no conjurador.' };
+      }
+
+      // 3. Múltiplos inimigos com limite de cabeças (ex.: Imobilizar Pessoas 1-3, Lentidão 1/nv)
+      if (norm.includes('imobilizar pessoas') || norm.includes('hold person') || norm.includes('paralisar pessoas')) {
+        return {
+          mode: 'multi_enemies_capped',
+          maxTargets: 3,
+          holdPersonRule: true,
+          badge: '🎯 1–3 alvos',
+          hint: 'Escolha de 1 a 3 humanoides (JP Magia AD&D 2E: 1 alvo = -2 | 2 alvos = -1 | 3 alvos = 0).'
+        };
+      }
+      if (norm.includes('imobilizar monstros') || norm.includes('hold monster')) {
+        return {
+          mode: 'multi_enemies_capped',
+          maxTargets: 3,
+          holdPersonRule: true,
+          badge: '🎯 1–3 alvos',
+          hint: 'Escolha de 1 a 3 criaturas (JP Magia AD&D 2E: 1 alvo = -2 | 2 alvos = -1 | 3 alvos = 0).'
+        };
+      }
+      if (norm.includes('lentidao') || norm === 'slow') {
+        return {
+          mode: 'multi_enemies_capped',
+          maxTargets: lvl,
+          badge: `🎯 até ${lvl} alvo${lvl > 1 ? 's' : ''}`,
+          hint: `Escolha até ${lvl} criatura(s) na área de 12m (JP Magia -4).`
+        };
+      }
+
+      // 4. Buffs / suporte em área para aliados
+      if (/(?:bencao|\bbless\b|oracao|\bprayer\b|velocidade|\bhaste\b|queda suave|feather fall|invisibilidade em massa|mass invisibility|\bcanto\b|\bchant\b|protecao contra o mal 3m|protection from evil 10)/.test(norm)) {
+        return {
+          mode: 'area_allies',
+          badge: '💚 Aliados',
+          hint: 'Selecione os aliados beneficiados pela magia na área.'
+        };
+      }
+
+      // 5. Cura e buffs de toque em 1 aliado
+      const isHeal = /(?:curar ferimentos|cure light|cure serious|cure critical|cura completa|\bheal\b|curar doencas|cure disease|neutralizar veneno|neutralize poison|retardar veneno|slow poison|remover maldicao|remove curse|remover paralisia|remover medo|regeneracao|restauracao|reviver os mortos|raise dead)/.test(norm);
+      if (isHeal || /(?:armadura arcana|\barmor\b|protecao contra o mal|protection from evil|invisibilidade|invisibility|forca|\bstrength\b|\bvoo\b|\bfly\b|pele rochosa|stoneskin|santuario|sanctuary|pele de arvore|barkskin|auxilio|\baid\b|levitacao|levitate)/.test(norm)) {
+        return {
+          mode: 'single_ally',
+          isHeal,
+          badge: isHeal ? '💚 Cura (Aliado)' : '💚 Aliado',
+          hint: isHeal
+            ? 'Escolha qual aliado (ou você mesmo) receberá a cura.'
+            : 'Escolha em qual aliado (ou em você mesmo) aplicar a proteção/benefício.'
+        };
+      }
+
+      // 6. Magias ofensivas em área contra inimigos
+      if (/(?:^sono$|^sleep$|maos flamejantes|burning hands|leque cromatico|color spray|graxa|grease|teia|\bweb\b|nuvem fetida|stinking cloud|bola de fogo|fireball|relampago|lightning bolt|constricao|entangle|silencio|silence|dissipar magia|dispel magic|nevoa mortal|cloudkill|cone de frio|cone of cold|corrente de relampagos|chain lightning|circulo de morte|death spell|coluna de chamas|flame strike|tempestade|confusao|confusion|\bmedo\b|\bfear\b|nuvem incendiaria|incendiary cloud|raio prismatico|prismatic spray|esfera congelante|nevoa da morte|terremoto|muralha de fogo|wall of fire|enfeiticar em massa|mass charm|sugestao em massa)/.test(norm)) {
+        return {
+          mode: 'area_enemies',
+          badge: '💥 Área',
+          hint: 'Marque exatamente quais inimigos estão dentro da área de efeito da magia.'
+        };
+      }
+
+      // 7. Magias ofensivas de alvo único
+      if (/(?:toque chocante|shocking grasp|enfeiticar|charm person|charm monster|causar ferimentos|cause light|cause serious|cause critical|comando|command|martelo espiritual|spiritual hammer|desintegrar|disintegrate|dedo da morte|finger of death|flecha acida|acid arrow|raio enfraquecedor|ray of enfeeblement|toque vampirico|vampiric touch|cegueira|blindness|palavra de poder|power word|maldicao|bestow curse|esfera flamejante|flaming sphere|labirinto|maze|danca irresistivel|banimento|banishment)/.test(norm)) {
+        return {
+          mode: 'single_enemy',
+          badge: '🎯 1 inimigo',
+          hint: 'Selecione o inimigo alvo desta magia.'
+        };
+      }
+
+      // 8. Heurística pelo campo AOE/Range do catálogo (ou híbrido para magias externas/Wiki)
+      if (sp) {
+        const aoeNorm = normalizeText(sp.aoe || '');
+        const rngNorm = normalizeText(sp.range || '');
+        if (rngNorm === 'pessoal' && (aoeNorm.includes('conjurador') || aoeNorm === 'especial')) {
+          return { mode: 'self', badge: '👤 Pessoal', hint: 'Efeito pessoal.' };
+        }
+        if (/(esfera|cubo|cone|linha|raio|leque)/.test(aoeNorm)) {
+          return { mode: 'area_enemies', badge: '💥 Área', hint: 'Marque os alvos atingidos dentro da área de efeito.' };
+        }
+      }
+
+      return {
+        mode: 'hybrid',
+        badge: '🎯 Alvo',
+        hint: 'Selecione um ou mais alvos (inimigos ou aliados) ou digite um alvo específico abaixo.'
+      };
+    }
+
+    function openSpellTargetModal(spellIdx, opts = {}) {
+      const c = state.character;
+      const sp = c.spells?.[spellIdx];
+      if (!sp) return;
+      if (sp.cast) {
+        showToast(`"${sp.name}" já foi conjurada! Descanse e memorize novamente.`, true);
+        return;
+      }
+
+      const tradition = sp.tradition || inferSpellTradition(sp.name, c);
+      if (tradition === 'Arcana' && !opts.ignoreArmorWarning) {
+        const armWarn = checkArcaneArmorRestriction(c);
+        if (armWarn) {
+          pendingTargetAction = { kind: 'spell_armor_retry', spellIdx, opts: { ...opts, ignoreArmorWarning: true } };
+          openModal(
+            '⚠️ Restrição de Armadura — Magia Arcana',
+            `<p class="text-xs font-mono text-sepia-900">${escapeHtml(armWarn)}<br/><br/>Deseja conjurar <strong>${escapeHtml(sp.name)}</strong> mesmo assim (ex.: regra da casa ou armadura removida)?</p>`,
+            `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+             <button type="button" onclick="retrySpellTargetAfterArmor()" class="btn-crimson px-3.5 py-1.5 rounded text-xs">✨ Continuar Conjuração</button>`
+          );
+          return;
+        }
+      }
+
+      const casterLevel = getCasterLevelForSpell(c, { ...sp, tradition });
+      const profile = getSpellTargetingProfile(sp.name, casterLevel);
+
+      if (profile.mode === 'self') {
+        if (opts.msgIdx >= 0) combatUiSubmenu[opts.msgIdx] = null;
+        castMemorizedSpell(spellIdx, '', opts.initNote || '', true, { skipTargetModal: true });
+        return;
+      }
+
+      const aliveEnemies = getAliveCombatEnemies(opts.msgIdx !== undefined ? opts.msgIdx : -1);
+      const allies = getAvailableAlliesList();
+      const catSp = findSpellInCatalog(sp.name);
+      const metaLine = catSp
+        ? `Alc: ${catSp.range} • Área: ${catSp.aoe} • JP: ${catSp.save}`
+        : `${sp.circle}º círculo (${tradition}) • Nv. Conjurador ${casterLevel}`;
+
+      pendingTargetAction = {
+        kind: 'spell',
+        spellIdx,
+        casterLevel,
+        tradition,
+        profile,
+        aliveEnemies,
+        allies,
+        msgIdx: opts.msgIdx !== undefined ? opts.msgIdx : -1,
+        initNote: opts.initNote || ''
+      };
+
+      let selectorHtml = '';
+
+      if (profile.mode === 'multi_projectile') {
+        const count = profile.count || 1;
+        const quickPresetHtml = aliveEnemies.length >= 2
+          ? `<div class="flex flex-wrap gap-1.5">
+               <button type="button" onclick="applySpellProjectilePreset('focus')" class="btn-bronze px-2 py-1 rounded text-[10.5px]">🎯 Concentrar no 1º alvo</button>
+               <button type="button" onclick="applySpellProjectilePreset('split')" class="btn-tsrblue px-2 py-1 rounded text-[10.5px]">🔀 Dividir entre alvos</button>
+             </div>`
+          : '';
+
+        const rowsHtml = [];
+        for (let i = 0; i < count; i++) {
+          if (aliveEnemies.length > 0) {
+            const defaultIdx = aliveEnemies.length > 1 ? (i % aliveEnemies.length) : 0;
+            const optsStr = aliveEnemies.map((e, eIdx) =>
+              `<option value="${eIdx}" ${eIdx === defaultIdx ? 'selected' : ''}>${escapeHtml(e.name)}${e.ac !== null && e.ac !== undefined ? ` (CA ${e.ac})` : ''} • ${e.statusIcon} ${escapeHtml(e.statusLabel)}</option>`
+            ).join('') + `<option value="custom">Outro alvo (digitar abaixo)</option>`;
+            rowsHtml.push(`
+              <div class="flex items-center gap-2 bg-parchment-50 border border-tsrblue-700/35 rounded px-2 py-1.5">
+                <span class="text-[11px] font-bold text-tsrblue-800 shrink-0 w-20">✨ ${escapeHtml(profile.unitLabel)} ${i + 1}:</span>
+                <select id="spellProjSel_${i}" class="input-parchment flex-1 rounded px-2 py-1 text-xs min-w-0">${optsStr}</select>
+              </div>
+            `);
+          } else {
+            rowsHtml.push(`
+              <div class="flex items-center gap-2 bg-parchment-50 border border-tsrblue-700/35 rounded px-2 py-1.5">
+                <span class="text-[11px] font-bold text-tsrblue-800 shrink-0 w-20">✨ ${escapeHtml(profile.unitLabel)} ${i + 1}:</span>
+                <input id="spellProjText_${i}" type="text" placeholder="Nome do alvo (ex: Goblin A)" class="input-parchment flex-1 rounded px-2 py-1 text-xs min-w-0" />
+              </div>
+            `);
+          }
+        }
+        selectorHtml = `
+          ${quickPresetHtml}
+          <div class="space-y-1.5">${rowsHtml.join('')}</div>
+          ${aliveEnemies.length > 0 ? `<input id="spellTargetCustomInput" type="text" placeholder="Se escolheu 'Outro alvo' acima, digite o nome aqui..." class="input-parchment w-full rounded px-2 py-1 text-xs" />` : ''}
+        `;
+      } else if (profile.mode === 'area_enemies' || profile.mode === 'multi_enemies_capped') {
+        const isCapped = profile.mode === 'multi_enemies_capped';
+        const cap = isCapped ? (profile.maxTargets || 3) : 99;
+        if (aliveEnemies.length > 0) {
+          const checksHtml = aliveEnemies.map((e, i) => {
+            const preChecked = isCapped ? (i < cap) : true;
+            return `
+              <label class="flex items-center justify-between gap-2 bg-parchment-50 border border-sepia-400 rounded px-2.5 py-1.5 cursor-pointer hover:bg-parchment-200/70">
+                <span class="flex items-center gap-2 min-w-0">
+                  <input type="checkbox" name="spellAreaEnemyChk" value="${i}" ${preChecked ? 'checked' : ''} onchange="updateSpellTargetCapHint()" class="accent-blue-800" />
+                  <span class="truncate"><strong>${escapeHtml(e.name)}</strong>${e.ac !== null && e.ac !== undefined ? ` <span class="text-tsrblue-800">(CA ${e.ac})</span>` : ''}</span>
+                </span>
+                <span class="text-[10px] shrink-0">${e.statusIcon} ${escapeHtml(e.statusLabel)}</span>
+              </label>
+            `;
+          }).join('');
+          selectorHtml = `
+            <div class="flex items-center justify-between gap-2">
+              <span id="spellTargetCapStatus" class="text-[10.5px] font-bold text-tsrblue-800"></span>
+              <div class="flex gap-1">
+                <button type="button" onclick="toggleSpellAreaCheckboxes('spellAreaEnemyChk', true, ${cap})" class="btn-bronze px-2 py-0.5 rounded text-[10px]">☑ Todos${isCapped ? ` (máx ${cap})` : ''}</button>
+                <button type="button" onclick="toggleSpellAreaCheckboxes('spellAreaEnemyChk', false, ${cap})" class="btn-bronze px-2 py-0.5 rounded text-[10px]">☐ Limpar</button>
+              </div>
+            </div>
+            <div class="space-y-1 max-h-52 overflow-y-auto">${checksHtml}</div>
+            <input id="spellTargetCustomInput" type="text" placeholder="Alvo extra ou ponto central da área (opcional)..." class="input-parchment w-full rounded px-2 py-1 text-xs" />
+          `;
+        } else {
+          selectorHtml = `
+            <div class="text-[11px] italic text-sepia-600 bg-parchment-50 border border-sepia-300 rounded p-2">Nenhum inimigo listado em combate ativo no momento.</div>
+            <input id="spellTargetCustomInput" type="text" placeholder="Descreva os alvos ou o ponto da área (ex: grupo de goblins na porta)..." class="input-parchment w-full rounded px-2 py-1.5 text-xs" />
+          `;
+        }
+      } else if (profile.mode === 'single_enemy') {
+        if (aliveEnemies.length > 0) {
+          const radiosHtml = aliveEnemies.map((e, i) => `
+            <label class="flex items-center justify-between gap-2 bg-parchment-50 border border-sepia-400 rounded px-2.5 py-1.5 cursor-pointer hover:bg-parchment-200/70">
+              <span class="flex items-center gap-2 min-w-0">
+                <input type="radio" name="spellSingleEnemyRadio" value="${i}" ${i === 0 ? 'checked' : ''} class="accent-red-800" />
+                <span class="truncate"><strong>${escapeHtml(e.name)}</strong>${e.ac !== null && e.ac !== undefined ? ` <span class="text-tsrblue-800">(CA ${e.ac})</span>` : ''}</span>
+              </span>
+              <span class="text-[10px] shrink-0">${e.statusIcon} ${escapeHtml(e.statusLabel)}</span>
+            </label>
+          `).join('');
+          selectorHtml = `
+            <div class="space-y-1 max-h-52 overflow-y-auto">${radiosHtml}</div>
+            <input id="spellTargetCustomInput" type="text" placeholder="Ou digite outro alvo fora da lista (opcional)..." class="input-parchment w-full rounded px-2 py-1 text-xs" />
+          `;
+        } else {
+          selectorHtml = `
+            <input id="spellTargetCustomInput" type="text" placeholder="Nome do inimigo alvo (opcional, ex: Guarda do portão)..." class="input-parchment w-full rounded px-2 py-1.5 text-xs" />
+          `;
+        }
+      } else if (profile.mode === 'single_ally') {
+        let defaultAllyIdx = 0;
+        if (profile.isHeal) {
+          let worstMissing = -1;
+          allies.forEach((al, idx) => {
+            const miss = (parseInt(al.hpMax, 10) || 0) - (parseInt(al.hp, 10) || 0);
+            if (miss > worstMissing) { worstMissing = miss; defaultAllyIdx = idx; }
+          });
+        }
+        const allyRadiosHtml = allies.map((al, i) => `
+          <label class="flex items-center justify-between gap-2 bg-parchment-50 border border-moss-700/40 rounded px-2.5 py-1.5 cursor-pointer hover:bg-moss-100/50">
+            <span class="flex items-center gap-2 min-w-0">
+              <input type="radio" name="spellSingleAllyRadio" value="${i}" ${i === defaultAllyIdx ? 'checked' : ''} class="accent-green-800" />
+              <span class="truncate"><strong>${escapeHtml(al.name)}</strong>${al.isSelf ? ' <span class="text-[9.5px] text-tsrblue-800">(você)</span>' : (al.sub ? ` <span class="text-[9.5px] text-sepia-600">(${escapeHtml(al.sub)})</span>` : '')}</span>
+            </span>
+            <span class="text-[10.5px] font-bold text-crimson-800 shrink-0">❤ ${al.hp}/${al.hpMax}</span>
+          </label>
+        `).join('');
+        selectorHtml = `
+          <div class="space-y-1 max-h-52 overflow-y-auto">${allyRadiosHtml}</div>
+          <input id="spellTargetCustomInput" type="text" placeholder="Ou digite outro aliado/NPC tocado (opcional)..." class="input-parchment w-full rounded px-2 py-1 text-xs" />
+        `;
+      } else if (profile.mode === 'area_allies') {
+        const allyChecksHtml = allies.map((al, i) => `
+          <label class="flex items-center justify-between gap-2 bg-parchment-50 border border-moss-700/40 rounded px-2.5 py-1.5 cursor-pointer hover:bg-moss-100/50">
+            <span class="flex items-center gap-2 min-w-0">
+              <input type="checkbox" name="spellAreaAllyChk" value="${i}" checked class="accent-green-800" />
+              <span class="truncate"><strong>${escapeHtml(al.name)}</strong>${al.isSelf ? ' <span class="text-[9.5px] text-tsrblue-800">(você)</span>' : (al.sub ? ` <span class="text-[9.5px] text-sepia-600">(${escapeHtml(al.sub)})</span>` : '')}</span>
+            </span>
+            <span class="text-[10.5px] font-bold text-crimson-800 shrink-0">❤ ${al.hp}/${al.hpMax}</span>
+          </label>
+        `).join('');
+        selectorHtml = `
+          <div class="flex justify-end gap-1">
+            <button type="button" onclick="toggleSpellAreaCheckboxes('spellAreaAllyChk', true, 99)" class="btn-bronze px-2 py-0.5 rounded text-[10px]">☑ Todos os aliados</button>
+            <button type="button" onclick="toggleSpellAreaCheckboxes('spellAreaAllyChk', false, 99)" class="btn-bronze px-2 py-0.5 rounded text-[10px]">☐ Limpar</button>
+          </div>
+          <div class="space-y-1 max-h-52 overflow-y-auto">${allyChecksHtml}</div>
+          <input id="spellTargetCustomInput" type="text" placeholder="Outro aliado ou nota de área (opcional)..." class="input-parchment w-full rounded px-2 py-1 text-xs" />
+        `;
+      } else {
+        const enHtml = aliveEnemies.length
+          ? `<div class="space-y-1">
+               <div class="text-[10px] font-display font-bold text-crimson-800 uppercase">⚔ Inimigos na Cena</div>
+               ${aliveEnemies.map((e, i) => `
+                 <label class="flex items-center justify-between gap-2 bg-parchment-50 border border-sepia-400 rounded px-2 py-1 cursor-pointer">
+                   <span class="flex items-center gap-2 min-w-0">
+                     <input type="checkbox" name="spellHybridChk" value="enemy:${i}" class="accent-red-800" />
+                     <span class="truncate"><strong>${escapeHtml(e.name)}</strong>${e.ac !== null && e.ac !== undefined ? ` (CA ${e.ac})` : ''}</span>
+                   </span>
+                   <span class="text-[9.5px] shrink-0">${e.statusIcon} ${escapeHtml(e.statusLabel)}</span>
+                 </label>
+               `).join('')}
+             </div>`
+          : '';
+        const alHtml = `
+          <div class="space-y-1">
+            <div class="text-[10px] font-display font-bold text-moss-800 uppercase">💚 Aliados / Próprio</div>
+            ${allies.map((al, i) => `
+              <label class="flex items-center justify-between gap-2 bg-parchment-50 border border-moss-700/35 rounded px-2 py-1 cursor-pointer">
+                <span class="flex items-center gap-2 min-w-0">
+                  <input type="checkbox" name="spellHybridChk" value="ally:${i}" class="accent-green-800" />
+                  <span class="truncate"><strong>${escapeHtml(al.name)}</strong>${al.isSelf ? ' (você)' : ''}</span>
+                </span>
+                <span class="text-[9.5px] text-crimson-800 shrink-0">❤ ${al.hp}/${al.hpMax}</span>
+              </label>
+            `).join('')}
+          </div>`;
+        selectorHtml = `
+          <div class="space-y-2 max-h-52 overflow-y-auto">${enHtml}${alHtml}</div>
+          <input id="spellTargetCustomInput" type="text" placeholder="Ou digite um alvo, objeto ou ponto específico (opcional)..." class="input-parchment w-full rounded px-2 py-1.5 text-xs" />
+        `;
+      }
+
+      const bodyHtml = `
+        <div class="space-y-3 text-xs font-mono">
+          <div class="bg-tsrblue-100/70 border border-tsrblue-700/40 rounded p-2.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <strong class="text-tsrblue-800 font-display text-sm">✨ ${escapeHtml(sp.name)} (${sp.circle}º)</strong>
+              <span class="bg-parchment-50 border border-tsrblue-700/40 text-tsrblue-800 px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0">${escapeHtml(profile.badge)}</span>
+            </div>
+            <div class="text-[10px] text-sepia-700">${escapeHtml(metaLine)}</div>
+            <div class="text-[10.5px] text-sepia-900 pt-0.5">${escapeHtml(profile.hint)}</div>
+          </div>
+          ${selectorHtml}
+        </div>
+      `;
+
+      openModal(
+        `🎯 Escolher Alvos — ${sp.name}`,
+        bodyHtml,
+        `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+         <button type="button" onclick="confirmSpellTargetModal()" class="btn-tsrblue px-4 py-1.5 rounded text-xs font-display uppercase">✨ Conjurar Magia</button>`
+      );
+
+      if (profile.mode === 'area_enemies' || profile.mode === 'multi_enemies_capped') {
+        updateSpellTargetCapHint();
+      }
+    }
+
+    function retrySpellTargetAfterArmor() {
+      const act = pendingTargetAction;
+      closeModal();
+      if (act && act.kind === 'spell_armor_retry') {
+        openSpellTargetModal(act.spellIdx, act.opts);
+      }
+    }
+
+    function applySpellProjectilePreset(preset) {
+      const act = pendingTargetAction;
+      if (!act || act.kind !== 'spell') return;
+      const count = act.profile.count || 1;
+      const numEn = act.aliveEnemies.length;
+      if (!numEn) return;
+      for (let i = 0; i < count; i++) {
+        const sel = document.getElementById(`spellProjSel_${i}`);
+        if (!sel) continue;
+        if (preset === 'focus') {
+          const firstVal = document.getElementById('spellProjSel_0')?.value || '0';
+          sel.value = firstVal === 'custom' ? '0' : firstVal;
+        } else {
+          sel.value = String(i % numEn);
+        }
+      }
+    }
+
+    function toggleSpellAreaCheckboxes(inputName, checkState, maxCap = 99) {
+      const boxes = Array.from(document.querySelectorAll(`input[name="${inputName}"]`));
+      let checkedCount = 0;
+      boxes.forEach((b) => {
+        if (checkState && checkedCount < maxCap) {
+          b.checked = true;
+          checkedCount++;
+        } else {
+          b.checked = false;
+        }
+      });
+      updateSpellTargetCapHint();
+    }
+
+    function updateSpellTargetCapHint() {
+      const act = pendingTargetAction;
+      const el = document.getElementById('spellTargetCapStatus');
+      if (!el || !act || act.kind !== 'spell') return;
+      const checked = Array.from(document.querySelectorAll('input[name="spellAreaEnemyChk"]:checked'));
+      const n = checked.length;
+      if (act.profile.mode === 'multi_enemies_capped') {
+        const maxT = act.profile.maxTargets || 3;
+        if (n > maxT) {
+          checked.slice(maxT).forEach(b => { b.checked = false; });
+          showToast(`Esta magia permite no máximo ${maxT} alvo(s).`, true);
+        }
+        const finalN = Math.min(n, maxT);
+        let extra = '';
+        if (act.profile.holdPersonRule && finalN > 0) {
+          const pen = finalN === 1 ? '-2' : (finalN === 2 ? '-1' : '0');
+          extra = ` • JP Magia: ${pen}`;
+        }
+        el.textContent = `${finalN}/${maxT} selecionado(s)${extra}`;
+      } else {
+        el.textContent = `${n} alvo(s) na área`;
+      }
+    }
+
+    function confirmSpellTargetModal() {
+      const act = pendingTargetAction;
+      if (!act || act.kind !== 'spell') { closeModal(); return; }
+      const { spellIdx, profile, aliveEnemies, allies, msgIdx, initNote } = act;
+      const customTxt = (document.getElementById('spellTargetCustomInput')?.value || '').trim();
+
+      let targetName = '';
+      let customRollSummary = '';
+      let customTargetBlock = '';
+      let spellDirective = '';
+
+      if (profile.mode === 'multi_projectile') {
+        const count = profile.count || 1;
+        const assignments = [];
+        for (let i = 0; i < count; i++) {
+          const sel = document.getElementById(`spellProjSel_${i}`);
+          const txtInp = document.getElementById(`spellProjText_${i}`);
+          let tName = '';
+          if (sel) {
+            if (sel.value === 'custom') {
+              tName = customTxt || 'Alvo designado';
+            } else {
+              const en = aliveEnemies[parseInt(sel.value, 10)];
+              tName = en ? en.name : (customTxt || 'Alvo designado');
+            }
+          } else if (txtInp) {
+            tName = txtInp.value.trim() || customTxt || `Alvo ${i + 1}`;
+          }
+          assignments.push(tName);
+        }
+
+        const grouped = new Map();
+        for (const tName of assignments) {
+          if (!grouped.has(tName)) grouped.set(tName, []);
+          const dmgVal = profile.dmgFormula ? rollFormula(profile.dmgFormula).total : null;
+          grouped.get(tName).push(dmgVal);
+        }
+
+        const uniqueTargets = Array.from(grouped.keys());
+        targetName = uniqueTargets.join(', ');
+
+        if (profile.dmgFormula) {
+          const perTargetLines = [];
+          const shortParts = [];
+          let grandTotal = 0;
+          for (const [tName, rolls] of grouped.entries()) {
+            const subTotal = rolls.reduce((a, b) => a + b, 0);
+            grandTotal += subTotal;
+            const plural = rolls.length > 1 ? `${rolls.length} ${profile.unitLabel.toLowerCase()}s` : `1 ${profile.unitLabel.toLowerCase()}`;
+            const rollsDetail = rolls.length > 1 ? `[${rolls.join(' + ')}] = ` : '';
+            perTargetLines.push(`• ${tName}: ${plural} → ${rollsDetail}${subTotal} PV de dano${profile.autoHit ? ' (ACERTO AUTOMÁTICO, sem ataque e sem JP)' : ''}`);
+            shortParts.push(`${tName}: ${subTotal} PV (${rolls.length}x)`);
+          }
+          customRollSummary = `Distribuição (${count} ${profile.unitLabel.toLowerCase()}${count > 1 ? 's' : ''}): ${shortParts.join(' | ')}`;
+          customTargetBlock = `DISTRIBUIÇÃO INDIVIDUAL DE ALVOS E DANOS (${count} ${profile.unitLabel.toLowerCase()}${count > 1 ? 's' : ''} — soma geral ${grandTotal} PV):\n${perTargetLines.join('\n')}`;
+          spellDirective = `REGRA RÍGIDA DE ALVOS: Aplique ESTRITAMENTE cada parcela de dano listada acima APENAS ao respectivo alvo. NUNCA concentre a soma total (${grandTotal} PV) em um único inimigo se os projéteis foram divididos, e NÃO atinja inimigos que não estão listados.`;
+        } else {
+          const perTargetLines = Array.from(grouped.entries()).map(([tName, arr]) =>
+            `• ${tName}: ${arr.length} ${profile.unitLabel.toLowerCase()}${arr.length > 1 ? 's' : ''}`
+          );
+          customTargetBlock = `DISTRIBUIÇÃO DE ALVOS:\n${perTargetLines.join('\n')}`;
+          spellDirective = 'REGRA RÍGIDA DE ALVOS: Aplique cada projétil/efeito estritamente ao respectivo alvo listado acima.';
+        }
+      } else if (profile.mode === 'area_enemies' || profile.mode === 'multi_enemies_capped') {
+        const chosen = Array.from(document.querySelectorAll('input[name="spellAreaEnemyChk"]:checked'))
+          .map(b => aliveEnemies[parseInt(b.value, 10)]?.name)
+          .filter(Boolean);
+        if (customTxt) chosen.push(customTxt);
+
+        const cap = profile.mode === 'multi_enemies_capped' ? (profile.maxTargets || 3) : 99;
+        const limited = chosen.slice(0, cap);
+        targetName = limited.join(', ') || 'Área da cena';
+
+        const excluded = aliveEnemies.map(e => e.name).filter(n => !limited.includes(n));
+        const lines = [`ALVOS SELECIONADOS (${limited.length}): ${targetName}`];
+        if (excluded.length && limited.length > 0) {
+          lines.push(`FORA DA ÁREA / NÃO SELECIONADOS: ${excluded.join(', ')}`);
+        }
+        if (profile.holdPersonRule && limited.length > 0) {
+          const pen = limited.length === 1 ? -2 : (limited.length === 2 ? -1 : 0);
+          lines.push(`PENALIDADE OFICIAL AD&D 2E NA JP CONTRA MAGIA (${limited.length} alvo${limited.length > 1 ? 's' : ''}): ${pen === 0 ? '0 (normal)' : `${pen} na JP`}`);
+        }
+        customTargetBlock = lines.join('\n');
+        spellDirective = 'REGRA RÍGIDA DE ALVOS: Aplique o efeito/dano da magia APENAS aos alvos selecionados acima (respeitando JP/RM quando aplicável) e NÃO atinja criaturas marcadas como fora da área.';
+      } else if (profile.mode === 'single_enemy') {
+        if (customTxt) {
+          targetName = customTxt;
+        } else {
+          const checked = document.querySelector('input[name="spellSingleEnemyRadio"]:checked');
+          const idx = checked ? parseInt(checked.value, 10) : 0;
+          targetName = aliveEnemies[idx]?.name || '';
+        }
+        if (targetName) {
+          spellDirective = `REGRA RÍGIDA DE ALVOS: Esta magia afeta EXCLUSIVAMENTE o alvo "${targetName}".`;
+        }
+      } else if (profile.mode === 'single_ally') {
+        if (customTxt) {
+          targetName = customTxt;
+        } else {
+          const checked = document.querySelector('input[name="spellSingleAllyRadio"]:checked');
+          const idx = checked ? parseInt(checked.value, 10) : 0;
+          targetName = allies[idx]?.name || state.character.name;
+        }
+        if (targetName) {
+          spellDirective = `REGRA RÍGIDA DE ALVOS: Aplique esta magia de suporte/cura EXCLUSIVAMENTE em "${targetName}".`;
+        }
+      } else if (profile.mode === 'area_allies') {
+        const chosen = Array.from(document.querySelectorAll('input[name="spellAreaAllyChk"]:checked'))
+          .map(b => allies[parseInt(b.value, 10)]?.name)
+          .filter(Boolean);
+        if (customTxt) chosen.push(customTxt);
+        targetName = chosen.join(', ') || state.character.name;
+        customTargetBlock = `ALIADOS BENEFICIADOS: ${targetName}`;
+        spellDirective = `REGRA RÍGIDA DE ALVOS: Aplique este benefício aos aliados listados (${targetName}).`;
+      } else {
+        const chosen = [];
+        document.querySelectorAll('input[name="spellHybridChk"]:checked').forEach(b => {
+          const [kind, idxStr] = String(b.value).split(':');
+          const i = parseInt(idxStr, 10);
+          if (kind === 'enemy' && aliveEnemies[i]) chosen.push(aliveEnemies[i].name);
+          if (kind === 'ally' && allies[i]) chosen.push(allies[i].name);
+        });
+        if (customTxt) chosen.push(customTxt);
+        targetName = chosen.join(', ');
+        if (targetName) {
+          spellDirective = `REGRA RÍGIDA DE ALVOS: Aplique o efeito estritamente ao(s) alvo(s) escolhido(s): ${targetName}.`;
+        }
+      }
+
+      if (msgIdx >= 0) combatUiSubmenu[msgIdx] = null;
+      pendingTargetAction = null;
+      closeModal();
+      castMemorizedSpell(spellIdx, targetName, initNote, true, {
+        skipTargetModal: true,
+        customRollSummary,
+        customTargetBlock,
+        spellDirective
+      });
+    }
+
+    // ==================== SELETOR DE ALVOS PARA ATAQUES COM ARMA ====================
+    function openWeaponTargetModal(wpnIdx, opts = {}) {
+      const c = state.character;
+      const w = c.weapons?.[wpnIdx];
+      if (!w) return;
+
+      const msgIdx = opts.msgIdx !== undefined ? opts.msgIdx : -1;
+      const roundNum = opts.roundNum || (msgIdx >= 0 ? state.messages[msgIdx]?.combatData?.round : null) || (getCurrentCombatTracker().round || 1);
+      const numAttacks = getAttacksCountForRound(w.rof || '1', roundNum);
+      const aliveEnemies = getAliveCombatEnemies(msgIdx);
+      const defaultEnemyIdx = (opts.preselectedEnemyIdx !== undefined && opts.preselectedEnemyIdx >= 0 && aliveEnemies[opts.preselectedEnemyIdx])
+        ? opts.preselectedEnemyIdx
+        : 0;
+
+      pendingTargetAction = {
+        kind: 'weapon',
+        wpnIdx,
+        numAttacks,
+        roundNum,
+        aliveEnemies,
+        msgIdx,
+        initNote: opts.initNote || '',
+        baseSitMod: parseInt(opts.sitMod, 10) || 0
+      };
+
+      const rangeHtml = w.type === 'ranged'
+        ? `<div class="flex items-center justify-between gap-2 text-[11px]">
+             <label class="font-bold text-sepia-800">🎯 Alcance:</label>
+             <select id="wpnTgtRangeSel" class="input-parchment rounded px-2 py-1 text-xs">
+               <option value="0" ${opts.rangePen === 0 ? 'selected' : ''}>Curto (0)</option>
+               <option value="-2" ${opts.rangePen === -2 ? 'selected' : ''}>Médio (-2)</option>
+               <option value="-5" ${opts.rangePen === -5 ? 'selected' : ''}>Longo (-5)</option>
+             </select>
+           </div>`
+        : '';
+
+      const sizeHtml = `
+        <div class="flex items-center justify-between gap-2 text-[11px]">
+          <label class="font-bold text-sepia-800">📏 Tamanho do Alvo:</label>
+          <select id="wpnTgtSizeSel" class="input-parchment rounded px-2 py-1 text-xs">
+            <option value="auto" ${(opts.targetSize || 'auto') === 'auto' ? 'selected' : ''}>Auto (P/M e G)</option>
+            <option value="SM" ${opts.targetSize === 'SM' ? 'selected' : ''}>Pequeno / Médio</option>
+            <option value="L" ${opts.targetSize === 'L' ? 'selected' : ''}>Grande</option>
+          </select>
+        </div>`;
+
+      let targetsHtml = '';
+      if (numAttacks > 1) {
+        const quickPresetHtml = aliveEnemies.length >= 2
+          ? `<div class="flex flex-wrap gap-1.5">
+               <button type="button" onclick="applyWeaponAttackPreset('focus')" class="btn-bronze px-2 py-1 rounded text-[10.5px]">🎯 Todos no mesmo alvo</button>
+               <button type="button" onclick="applyWeaponAttackPreset('split')" class="btn-tsrblue px-2 py-1 rounded text-[10.5px]">🔀 Dividir entre alvos</button>
+             </div>`
+          : '';
+        const rows = [];
+        for (let i = 0; i < numAttacks; i++) {
+          if (aliveEnemies.length > 0) {
+            const optsStr = aliveEnemies.map((e, eIdx) =>
+              `<option value="${eIdx}" ${eIdx === defaultEnemyIdx ? 'selected' : ''}>${escapeHtml(e.name)}${e.ac !== null && e.ac !== undefined ? ` (CA ${e.ac})` : ''} • ${e.statusIcon} ${escapeHtml(e.statusLabel)}</option>`
+            ).join('') + `<option value="custom">Outro alvo (digitar abaixo)</option>`;
+            rows.push(`
+              <div class="flex items-center gap-2 bg-parchment-50 border border-crimson-700/35 rounded px-2 py-1.5">
+                <span class="text-[11px] font-bold text-crimson-800 shrink-0 w-20">⚔ Ataque ${i + 1}:</span>
+                <select id="wpnAtkSel_${i}" class="input-parchment flex-1 rounded px-2 py-1 text-xs min-w-0">${optsStr}</select>
+              </div>
+            `);
+          } else {
+            rows.push(`
+              <div class="flex items-center gap-2 bg-parchment-50 border border-crimson-700/35 rounded px-2 py-1.5">
+                <span class="text-[11px] font-bold text-crimson-800 shrink-0 w-20">⚔ Ataque ${i + 1}:</span>
+                <input id="wpnAtkText_${i}" type="text" placeholder="Nome do alvo (opcional)" class="input-parchment flex-1 rounded px-2 py-1 text-xs min-w-0" />
+              </div>
+            `);
+          }
+        }
+        targetsHtml = `
+          ${quickPresetHtml}
+          <div class="space-y-1.5">${rows.join('')}</div>
+          <div class="grid grid-cols-12 gap-1.5">
+            <input id="wpnTgtCustomName" type="text" placeholder="Outro alvo (opcional)..." class="col-span-8 input-parchment rounded px-2 py-1 text-xs" />
+            <input id="wpnTgtCustomAC" type="number" min="-10" max="10" placeholder="CA (opc)" class="col-span-4 input-parchment rounded px-2 py-1 text-xs text-center" />
+          </div>
+        `;
+      } else {
+        if (aliveEnemies.length > 0) {
+          const radios = aliveEnemies.map((e, i) => `
+            <label class="flex items-center justify-between gap-2 bg-parchment-50 border border-sepia-400 rounded px-2.5 py-1.5 cursor-pointer hover:bg-parchment-200/70">
+              <span class="flex items-center gap-2 min-w-0">
+                <input type="radio" name="wpnSingleEnemyRadio" value="${i}" ${i === defaultEnemyIdx ? 'checked' : ''} class="accent-red-800" />
+                <span class="truncate"><strong>${escapeHtml(e.name)}</strong>${e.ac !== null && e.ac !== undefined ? ` <span class="text-tsrblue-800">(CA ${e.ac})</span>` : ''}</span>
+              </span>
+              <span class="text-[10px] shrink-0">${e.statusIcon} ${escapeHtml(e.statusLabel)}</span>
+            </label>
+          `).join('');
+          targetsHtml = `
+            <div class="space-y-1 max-h-52 overflow-y-auto">${radios}</div>
+            <div class="grid grid-cols-12 gap-1.5">
+              <input id="wpnTgtCustomName" type="text" placeholder="Ou digite outro alvo (opcional)..." class="col-span-8 input-parchment rounded px-2 py-1 text-xs" />
+              <input id="wpnTgtCustomAC" type="number" min="-10" max="10" placeholder="CA (opc)" class="col-span-4 input-parchment rounded px-2 py-1 text-xs text-center" />
+            </div>
+          `;
+        } else {
+          targetsHtml = `
+            <div class="grid grid-cols-12 gap-1.5">
+              <input id="wpnTgtCustomName" type="text" placeholder="Nome do alvo (opcional, ex: Goblin)" class="col-span-8 input-parchment rounded px-2 py-1.5 text-xs" />
+              <input id="wpnTgtCustomAC" type="number" min="-10" max="10" placeholder="CA (opc)" class="col-span-4 input-parchment rounded px-2 py-1.5 text-xs text-center" />
+            </div>
+          `;
+        }
+      }
+
+      const bodyHtml = `
+        <div class="space-y-3 text-xs font-mono">
+          <div class="bg-crimson-100/75 border border-crimson-700/40 rounded p-2.5 space-y-0.5">
+            <div class="font-display font-bold text-sm text-crimson-800">⚔ ${escapeHtml(w.name)} (${numAttacks} ataque${numAttacks > 1 ? 's' : ''} na Rodada ${roundNum})</div>
+            <div class="text-[10px] text-sepia-800">${w.type === 'ranged' ? 'Distância' : 'Corpo a Corpo'} • Bôn ${fmtSign(w.bonus)} • P/M ${escapeHtml(w.dmgSM)} • G ${escapeHtml(w.dmgL)}</div>
+          </div>
+          ${targetsHtml}
+          <div class="pt-1.5 border-t border-sepia-300 space-y-1.5">
+            ${rangeHtml}
+            ${sizeHtml}
+          </div>
+        </div>
+      `;
+
+      openModal(
+        `🎯 Escolher Alvo${numAttacks > 1 ? 's' : ''} — ${w.name}`,
+        bodyHtml,
+        `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+         <button type="button" onclick="confirmWeaponTargetModal()" class="btn-crimson px-4 py-1.5 rounded text-xs font-display uppercase">⚔ Rolar Ataque${numAttacks > 1 ? 's' : ''}</button>`
+      );
+    }
+
+    function applyWeaponAttackPreset(preset) {
+      const act = pendingTargetAction;
+      if (!act || act.kind !== 'weapon') return;
+      const numEn = act.aliveEnemies.length;
+      if (!numEn) return;
+      for (let i = 0; i < act.numAttacks; i++) {
+        const sel = document.getElementById(`wpnAtkSel_${i}`);
+        if (!sel) continue;
+        if (preset === 'focus') {
+          const firstVal = document.getElementById('wpnAtkSel_0')?.value || '0';
+          sel.value = firstVal === 'custom' ? '0' : firstVal;
+        } else {
+          sel.value = String(i % numEn);
+        }
+      }
+    }
+
+    function confirmWeaponTargetModal() {
+      const act = pendingTargetAction;
+      if (!act || act.kind !== 'weapon') { closeModal(); return; }
+      const { wpnIdx, numAttacks, roundNum, aliveEnemies, msgIdx, initNote, baseSitMod } = act;
+      const w = state.character.weapons?.[wpnIdx];
+      if (!w) { closeModal(); return; }
+
+      const rangeSel = document.getElementById('wpnTgtRangeSel');
+      const rangePen = (w.type === 'ranged' && rangeSel) ? (parseInt(rangeSel.value, 10) || 0) : 0;
+      const sitMod = baseSitMod + rangePen;
+      const targetSize = document.getElementById('wpnTgtSizeSel')?.value || 'auto';
+      const customName = (document.getElementById('wpnTgtCustomName')?.value || '').trim();
+      const customACRaw = document.getElementById('wpnTgtCustomAC')?.value;
+      const customAC = (customACRaw !== undefined && customACRaw !== '' && !isNaN(parseInt(customACRaw, 10))) ? parseInt(customACRaw, 10) : null;
+
+      const perAttackTargets = [];
+      if (numAttacks > 1) {
+        for (let i = 0; i < numAttacks; i++) {
+          const sel = document.getElementById(`wpnAtkSel_${i}`);
+          const txt = document.getElementById(`wpnAtkText_${i}`);
+          if (sel) {
+            if (sel.value === 'custom') {
+              perAttackTargets.push({ targetName: customName, targetAC: customAC });
+            } else {
+              const en = aliveEnemies[parseInt(sel.value, 10)];
+              perAttackTargets.push({ targetName: en ? en.name : customName, targetAC: en ? en.ac : customAC });
+            }
+          } else if (txt) {
+            perAttackTargets.push({ targetName: txt.value.trim() || customName, targetAC: customAC });
+          }
+        }
+      } else {
+        if (customName) {
+          perAttackTargets.push({ targetName: customName, targetAC: customAC });
+        } else if (aliveEnemies.length > 0) {
+          const checked = document.querySelector('input[name="wpnSingleEnemyRadio"]:checked');
+          const idx = checked ? parseInt(checked.value, 10) : 0;
+          const en = aliveEnemies[idx] || aliveEnemies[0];
+          perAttackTargets.push({ targetName: en ? en.name : '', targetAC: en ? en.ac : customAC });
+        } else {
+          perAttackTargets.push({ targetName: '', targetAC: customAC });
+        }
+      }
+
+      if (msgIdx >= 0) combatUiSubmenu[msgIdx] = null;
+      pendingTargetAction = null;
+      closeModal();
+      executeFullRoundWeaponAttack(w, sitMod, perAttackTargets[0]?.targetAC ?? null, {
+        targetName: perAttackTargets[0]?.targetName || '',
+        targetSize,
+        initNote,
+        sitLabel: rangePen ? 'Alcance' : 'Sit.',
+        roundNum,
+        perAttackTargets
+      });
+    }
+
+    function castMemorizedSpell(spellIdx, targetName = '', initNote = '', ignoreArmorWarning = false, extraOpts = {}) {
       const sp = state.character.spells[spellIdx];
       if (!sp) return;
       if (sp.cast) {
         showToast(`"${sp.name}" já foi conjurada! Descanse e memorize novamente.`, true);
+        return;
+      }
+
+      if (!extraOpts.skipTargetModal && !targetName) {
+        openSpellTargetModal(spellIdx, { initNote, ignoreArmorWarning });
         return;
       }
 
@@ -13079,13 +14082,12 @@ ${sampleText}`
       if (tradition === 'Arcana' && !ignoreArmorWarning) {
         const armWarn = checkArcaneArmorRestriction(c);
         if (armWarn) {
-          const safeTarget = String(targetName || '').replace(/'/g, "\\'");
-          const safeInit = String(initNote || '').replace(/'/g, "\\'");
+          pendingTargetAction = { kind: 'spell_armor_retry', spellIdx, opts: { initNote, ignoreArmorWarning: true } };
           openModal(
             '⚠️ Restrição de Armadura — Magia Arcana',
             `<p class="text-xs font-mono text-sepia-900">${escapeHtml(armWarn)}<br/><br/>Deseja conjurar <strong>${escapeHtml(sp.name)}</strong> mesmo assim (ex.: regra da casa ou armadura removida)?</p>`,
             `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
-             <button type="button" onclick="closeModal();castMemorizedSpell(${spellIdx}, '${safeTarget}', '${safeInit}', true);" class="btn-crimson px-3.5 py-1.5 rounded text-xs">✨ Conjurar Mesmo Assim</button>`
+             <button type="button" onclick="retrySpellTargetAfterArmor()" class="btn-crimson px-3.5 py-1.5 rounded text-xs">✨ Conjurar Mesmo Assim</button>`
           );
           return;
         }
@@ -13115,11 +14117,23 @@ ${sampleText}`
         c.pendingCast = { spellName: sp.name, castingTime: ct, round: curTr.round || 1 };
       }
 
-      const tgtStr = targetName ? ` | Alvo escolhido: ${targetName}` : '';
+      let finalBlockText = block.text;
+      if (extraOpts.customRollSummary && block.rollSummary) {
+        finalBlockText = finalBlockText.replace(`Rolagem/Efeito Calculado: ${block.rollSummary}`, '').trim();
+      }
+      if (extraOpts.customTargetBlock) {
+        finalBlockText = `${finalBlockText}\n${extraOpts.customTargetBlock}`;
+      }
+      if (extraOpts.spellDirective) {
+        finalBlockText = `${finalBlockText}\n${extraOpts.spellDirective}`;
+      }
+
+      const effectiveRollSummary = extraOpts.customRollSummary || block.rollSummary || '';
+      const tgtStr = targetName ? ` | Alvo(s) escolhido(s): ${targetName}` : '';
       const initStr = initNote ? ` | ${initNote}` : '';
 
-      appendSystemMessage(`✨ Magia Conjurada (${tradition}, Nv.Conjurador ${casterLevel} | FV ${ct}): ${sp.name} (${sp.circle}º círculo)${targetName ? ` → ${targetName}` : ''}${block.rollSummary ? `\n${block.rollSummary}` : ''}`);
-      sendToKeeper(`[CONJURAÇÃO AD&D 2E] ${c.name} conjura ${sp.name} (${sp.circle}º círculo • ${tradition} • Nível de Conjurador: ${casterLevel} • Tempo Conj./FV: ${ct})${tgtStr}${initStr}.\n${block.text}`, true);
+      appendSystemMessage(`✨ Magia Conjurada (${tradition}, Nv.Conjurador ${casterLevel} | FV ${ct}): ${sp.name} (${sp.circle}º círculo)${targetName ? ` → ${targetName}` : ''}${effectiveRollSummary ? `\n${effectiveRollSummary}` : ''}`);
+      sendToKeeper(`[CONJURAÇÃO AD&D 2E] ${c.name} conjura ${sp.name} (${sp.circle}º círculo • ${tradition} • Nível de Conjurador: ${casterLevel} • Tempo Conj./FV: ${ct})${tgtStr}${initStr}.\n${finalBlockText}`, true);
     }
 
     // ==================== PARSER E MENU TÁTICO DE COMBATE (4 OPÇÕES) ====================
@@ -13162,22 +14176,41 @@ ${sampleText}`
       const rangeSel = document.getElementById(`combatRangeSel_${msgIdx}`);
       const targetSize = sizeSel ? sizeSel.value : 'auto';
       const rangePen = (w.type === 'ranged' && rangeSel) ? (parseInt(rangeSel.value, 10) || 0) : 0;
+      const roundNum = msg?.combatData?.round || (getCurrentCombatTracker().round || 1);
+
+      const init = msg?.combatData?.initiative;
+      const initNote = init
+        ? `[Iniciativa Rodada ${roundNum}: Você ${init.pInit} vs Inimigos ${init.eInit} — ${init.verdict}]`
+        : '';
+
+      const numAttacks = getAttacksCountForRound(w.rof || '1', roundNum);
+      const aliveEnemies = getAliveCombatEnemies(msgIdx);
 
       let targetName = '';
       let targetAC = null;
+      let preselectedAliveIdx = 0;
       if (targetSel && targetSel.value !== '') {
         const enemies = msg?.combatData?.enemies || [];
         const en = enemies[parseInt(targetSel.value, 10)];
         if (en) {
           targetName = en.name;
           targetAC = en.ac;
+          const mIdx = aliveEnemies.findIndex(ae => enemyNameMatchScore(ae.name, en.name) >= 60);
+          if (mIdx >= 0) preselectedAliveIdx = mIdx;
         }
       }
 
-      const init = msg?.combatData?.initiative;
-      const initNote = init
-        ? `[Iniciativa Rodada ${msg.combatData.round || 1}: Você ${init.pInit} vs Inimigos ${init.eInit} — ${init.verdict}]`
-        : '';
+      if (numAttacks > 1 && aliveEnemies.length >= 2) {
+        openWeaponTargetModal(wpnIdx, {
+          msgIdx,
+          roundNum,
+          rangePen,
+          targetSize,
+          initNote,
+          preselectedEnemyIdx: preselectedAliveIdx
+        });
+        return;
+      }
 
       combatUiSubmenu[msgIdx] = null;
       executeFullRoundWeaponAttack(w, rangePen, targetAC, {
@@ -13185,7 +14218,7 @@ ${sampleText}`
         targetSize,
         initNote,
         sitLabel: rangePen ? 'Alcance' : 'Sit.',
-        roundNum: msg?.combatData?.round || 1
+        roundNum
       });
     }
 
@@ -13215,6 +14248,16 @@ ${sampleText}`
         if (en) { targetName = en.name; targetAC = en.ac; }
       }
 
+      let offTargetName = overrideTarget?.offTargetName !== undefined ? overrideTarget.offTargetName : targetName;
+      let offTargetAC = overrideTarget?.offTargetAC !== undefined ? overrideTarget.offTargetAC : targetAC;
+      if (!overrideTarget) {
+        const offTgtSel = document.getElementById(`twfOffTargetSel_${msgIdx}`);
+        if (offTgtSel && offTgtSel.value !== '' && offTgtSel.value !== 'same') {
+          const enOff = (msg?.combatData?.enemies || [])[parseInt(offTgtSel.value, 10)];
+          if (enOff) { offTargetName = enOff.name; offTargetAC = enOff.ac; }
+        }
+      }
+
       const roundNum = msg?.combatData?.round || (getCurrentCombatTracker().round || 1);
       const init = msg?.combatData?.initiative;
       const initNote = init ? `[Iniciativa Rodada ${roundNum}: Você ${init.pInit} vs Inimigos ${init.eInit}]` : '';
@@ -13229,15 +14272,17 @@ ${sampleText}`
         const rM = executeAttackRoll(mainWpn.name, mainWpn.bonus, 'melee', pen.mainPen, targetAC, mainWpn, false, {
           targetName, targetSize, sitLabel: '2 Armas Princ.', initNote: i === 1 ? initNote : ''
         });
-        summaries.push(`Mão Principal (${i}/${mainCount}): ${rM.summaryText.replace(/^\[ATAQUE \+ DANO AD&D 2E\]\s*/, '')}`);
+        summaries.push(`Mão Principal (${i}/${mainCount})${targetName ? ` → ${targetName}` : ''}: ${rM.summaryText.replace(/^\[ATAQUE \+ DANO AD&D 2E\]\s*/, '')}`);
       }
-      const rOff = executeAttackRoll(offWpn.name, offWpn.bonus, 'melee', pen.offPen, targetAC, offWpn, false, {
-        targetName, targetSize, sitLabel: 'Mão Sec.'
+      const rOff = executeAttackRoll(offWpn.name, offWpn.bonus, 'melee', pen.offPen, offTargetAC, offWpn, false, {
+        targetName: offTargetName, targetSize, sitLabel: 'Mão Sec.'
       });
-      summaries.push(`Mão Secundária (+1 atq.): ${rOff.summaryText.replace(/^\[ATAQUE \+ DANO AD&D 2E\]\s*/, '')}`);
+      summaries.push(`Mão Secundária (+1 atq.)${offTargetName ? ` → ${offTargetName}` : ''}: ${rOff.summaryText.replace(/^\[ATAQUE \+ DANO AD&D 2E\]\s*/, '')}`);
 
       if (msgIdx >= 0) combatUiSubmenu[msgIdx] = null;
-      const combinedPrompt = `[COMBATE COM DUAS ARMAS AD&D 2E — ${pen.note}]\n` + summaries.join('\n');
+      const combinedPrompt = `[COMBATE COM DUAS ARMAS AD&D 2E — ${pen.note}]\n` +
+        summaries.join('\n') +
+        `\nREGRA DE ALVOS: Aplique o dano de cada mão ESTRITAMENTE ao respectivo alvo indicado acima.`;
       sendToKeeper(combinedPrompt, true);
     }
 
@@ -13256,12 +14301,22 @@ ${sampleText}`
       const offOptsHtml = meleeList.map(w => `<option value="${w.idx}" ${w.idx === offDefaultIdx ? 'selected' : ''}>${escapeHtml(w.name)} (P/M ${escapeHtml(w.dmgSM)})</option>`).join('');
 
       const enemySelHtml = aliveEnemies.length
-        ? `<div>
-             <label class="block text-[10px] font-bold text-sepia-700 uppercase mb-0.5">Alvo em Combate</label>
-             <select id="twfModalTarget" class="input-parchment w-full rounded px-2 py-1 text-xs">
-               ${aliveEnemies.map((e, i) => `<option value="${i}">${escapeHtml(e.name)}${e.ac !== null && e.ac !== undefined ? ` (CA ${e.ac})` : ''}</option>`).join('')}
-               <option value="">Outro alvo (CA livre)</option>
-             </select>
+        ? `<div class="space-y-1.5">
+             <div>
+               <label class="block text-[10px] font-bold text-sepia-700 uppercase mb-0.5">Alvo da Mão Principal</label>
+               <select id="twfModalTarget" class="input-parchment w-full rounded px-2 py-1 text-xs">
+                 ${aliveEnemies.map((e, i) => `<option value="${i}">${escapeHtml(e.name)}${e.ac !== null && e.ac !== undefined ? ` (CA ${e.ac})` : ''}</option>`).join('')}
+                 <option value="">Outro alvo (CA livre)</option>
+               </select>
+             </div>
+             ${aliveEnemies.length >= 2 ? `
+             <div>
+               <label class="block text-[10px] font-bold text-tsrblue-800 uppercase mb-0.5">Alvo da Mão Secundária (opcional dividir)</label>
+               <select id="twfModalOffTarget" class="input-parchment w-full rounded px-2 py-1 text-xs">
+                 <option value="same">Mesmo alvo da Mão Principal</option>
+                 ${aliveEnemies.map((e, i) => `<option value="${i}">${escapeHtml(e.name)}${e.ac !== null && e.ac !== undefined ? ` (CA ${e.ac})` : ''}</option>`).join('')}
+               </select>
+             </div>` : ''}
            </div>`
         : `<div class="grid grid-cols-2 gap-2">
              <div><label class="block text-[10px] font-bold text-sepia-700 uppercase mb-0.5">Alvo (Opcional)</label><input id="twfModalTargetName" type="text" placeholder="Ex: Goblin" class="input-parchment w-full rounded px-2 py-1 text-xs" /></div>
@@ -13310,25 +14365,25 @@ ${sampleText}`
         const tac = document.getElementById('twfModalTargetAC')?.value;
         overrideTarget = { targetName: tn, targetAC: tac !== undefined && tac !== '' ? parseInt(tac, 10) : null, targetSize: 'auto' };
       }
+      const offTSel = document.getElementById('twfModalOffTarget');
+      if (offTSel && offTSel.value && offTSel.value !== 'same') {
+        const enOff = aliveEnemies[parseInt(offTSel.value, 10)];
+        if (enOff) {
+          overrideTarget.offTargetName = enOff.name;
+          overrideTarget.offTargetAC = enOff.ac;
+        }
+      }
       closeModal();
       executeTwoWeaponAttack(msgIdx, mainIdx, offIdx, overrideTarget);
     }
 
     function executeCombatSpellChoice(msgIdx, spellIdx) {
       const msg = state.messages[msgIdx];
-      const targetSel = document.getElementById(`combatSpellTargetSel_${msgIdx}`);
-      let targetName = '';
-      if (targetSel && targetSel.value !== '') {
-        const enemies = msg?.combatData?.enemies || [];
-        const en = enemies[parseInt(targetSel.value, 10)];
-        if (en) targetName = en.name;
-      }
       const init = msg?.combatData?.initiative;
       const initNote = init
         ? `Iniciativa Rodada ${msg.combatData.round || 1}: Você ${init.pInit} vs Inimigos ${init.eInit} (${init.verdict})`
         : '';
-      combatUiSubmenu[msgIdx] = null;
-      castMemorizedSpell(spellIdx, targetName, initNote);
+      openSpellTargetModal(spellIdx, { msgIdx, initNote });
     }
 
     function executeCombatFlee(msgIdx, mode) {
@@ -13396,20 +14451,25 @@ ${sampleText}`
       const init = rollAutoGroupInitiative(false);
       const wpnsHtml = c.weapons.length
         ? c.weapons.map((w, idx) => `
-            <button type="button" onclick="closeModal();executeAttackRoll('${w.name.replace(/'/g, "\\'")}', ${w.bonus}, '${w.type}', 0, null, state.character.weapons[${idx}], true, { targetSize: 'auto', initNote: '[Iniciativa Auto: Você ${init.pInit} vs Inimigos ${init.eInit} — ${init.verdict}]' });" class="w-full text-left btn-crimson px-2.5 py-1.5 rounded text-xs">
+            <button type="button" onclick="openWeaponTargetModal(${idx}, { initNote: '[Iniciativa Auto: Você ${init.pInit} vs Inimigos ${init.eInit} — ${init.verdict}]' });" class="w-full text-left btn-crimson px-2.5 py-1.5 rounded text-xs">
               <div class="font-bold">⚔ ${escapeHtml(w.name)} (${w.type === 'ranged' ? 'Dist.' : 'Corpo'} • #AT ${escapeHtml(w.rof || '1')})</div>
-              <div class="text-[10px] opacity-90">Bôn ${fmtSign(w.bonus)} • P/M ${escapeHtml(w.dmgSM)} • G ${escapeHtml(w.dmgL)} (Ataque + Dano unificados)</div>
+              <div class="text-[10px] opacity-90">Bôn ${fmtSign(w.bonus)} • P/M ${escapeHtml(w.dmgSM)} • G ${escapeHtml(w.dmgL)} • Escolher alvo(s)</div>
             </button>
           `).join('')
         : '<div class="text-xs italic text-sepia-600">Nenhuma arma cadastrada na ficha.</div>';
 
       const availSpells = c.spells.map((s, idx) => ({ ...s, idx })).filter(s => !s.cast);
       const spellsHtml = availSpells.length
-        ? availSpells.map(s => `
-            <button type="button" onclick="closeModal();castMemorizedSpell(${s.idx}, '', 'Iniciativa Auto: Você ${init.pInit} vs Inimigos ${init.eInit}');" class="w-full text-left btn-tsrblue px-2.5 py-1.5 rounded text-xs">
-              ✨ ${s.circle}º — ${escapeHtml(s.name)}
+        ? availSpells.map(s => {
+            const cLvl = getCasterLevelForSpell(c, s);
+            const prof = getSpellTargetingProfile(s.name, cLvl);
+            return `
+            <button type="button" onclick="openSpellTargetModal(${s.idx}, { initNote: 'Iniciativa Auto: Você ${init.pInit} vs Inimigos ${init.eInit}' });" class="w-full text-left btn-tsrblue px-2.5 py-1.5 rounded text-xs flex items-center justify-between gap-2">
+              <span>✨ ${s.circle}º — ${escapeHtml(s.name)}</span>
+              <span class="text-[9.5px] bg-parchment-50/20 px-1.5 py-0.5 rounded shrink-0">${escapeHtml(prof.badge)}</span>
             </button>
-          `).join('')
+          `;
+          }).join('')
         : '<div class="text-xs italic text-sepia-600">Nenhuma magia memorizada disponível.</div>';
 
       const bodyHtml = `
@@ -13620,6 +14680,11 @@ ${sampleText}`
                   ${meleeWpns.map(w => `<option value="${w.idx}" ${w.idx === offDef ? 'selected' : ''}>Sec: ${escapeHtml(w.name)}</option>`).join('')}
                 </select>
               </div>
+              ${targetOpts.length >= 2 ? `
+              <select id="twfOffTargetSel_${msgIdx}" class="input-parchment w-full rounded px-2 py-1 text-[10.5px]" title="Alvo da mão secundária (opcional dividir)">
+                <option value="same">Mão Sec.: Mesmo alvo da Mão Principal</option>
+                ${targetOpts.map(e => `<option value="${e.origIdx}">Mão Sec. → ${escapeHtml(e.name)}${e.ac !== null && e.ac !== undefined ? ` (CA ${e.ac})` : ''}</option>`).join('')}
+              </select>` : ''}
               <button type="button" onclick="executeTwoWeaponAttack(${msgIdx})" class="w-full btn-tsrblue py-1.5 px-2.5 rounded text-[11px] font-bold">⚔⚔ Atacar com Duas Armas (${fmtSign(twfPen.mainPen)} / ${fmtSign(twfPen.offPen)})</button>
             </div>
           `;
@@ -13636,22 +14701,21 @@ ${sampleText}`
         `;
       } else if (activeSub === 'spell') {
         const avail = c.spells.map((s, idx) => ({ ...s, idx })).filter(s => !s.cast);
-        const targetSelectHtml = enemies.length
-          ? `<select id="combatSpellTargetSel_${msgIdx}" class="input-parchment w-full rounded px-2 py-1 text-xs">
-               <option value="">Alvo geral / próprio / área</option>
-               ${enemies.map((e, i) => `<option value="${i}">Alvo: ${escapeHtml(e.name)}</option>`).join('')}
-             </select>`
-          : '';
 
         const spellBtns = avail.length
           ? avail.map(s => {
               const info = findSpellInCatalog(s.name);
+              const cLvl = getCasterLevelForSpell(c, s);
+              const prof = getSpellTargetingProfile(s.name, cLvl);
               const metaLine = info
                 ? `Alc: ${info.range} • JP: ${info.save} • Conj: ${info.castingTime}`
                 : 'Parâmetros consultados via AD&D 2E';
               return `
                 <button type="button" onclick="executeCombatSpellChoice(${msgIdx}, ${s.idx})" class="w-full text-left btn-tsrblue px-2.5 py-2 rounded text-xs transition shadow-sm">
-                  <div class="font-bold">✨ ${s.circle}º — ${escapeHtml(s.name)}</div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold">✨ ${s.circle}º — ${escapeHtml(s.name)}</span>
+                    <span class="text-[9.5px] bg-parchment-50/20 px-1.5 py-0.5 rounded shrink-0">${escapeHtml(prof.badge)}</span>
+                  </div>
                   <div class="text-[10px] opacity-90 mt-0.5">${escapeHtml(metaLine)}</div>
                 </button>
               `;
@@ -13660,8 +14724,7 @@ ${sampleText}`
 
         subpanelHtml = `
           <div class="mt-2 p-2.5 bg-tsrblue-100/60 border border-tsrblue-700/40 rounded space-y-2">
-            <div class="text-[10px] font-display font-bold text-tsrblue-800 uppercase">Magias Memorizadas Disponíveis (Consumo Automático)</div>
-            ${targetSelectHtml}
+            <div class="text-[10px] font-display font-bold text-tsrblue-800 uppercase">Magias Memorizadas (Toque para Escolher Alvos &amp; Conjurar)</div>
             <div class="space-y-1.5">${spellBtns}</div>
           </div>
         `;
@@ -14123,7 +15186,7 @@ DIRETRIZES DE NARRAÇÃO, TOM E REGRAS:
      * [ATAQUE + DANO AD&D 2E]: O ataque e o dano JÁ VÊM ROLADOS JUNTOS. Se o ataque acertou a CA do alvo, APLIQUE O DANO IMEDIATAMENTE e narre o impacto (nunca peça uma segunda rolagem só para dano!).
      * ATAQUES DOS INIMIGOS (REGRA RÍGIDA AD&D 2E): Os inimigos atacam usando THAC0 contra a CA da ficha do personagem — NUNCA peça para o jogador "rolar CA" e NUNCA peça Jogada de Proteção ([PROTECAO:...]) para esquivar de flechas, espadas, adagas, garras ou ataques físicos comuns! Só emita [PROTECAO: PPDM | ...] DEPOIS de um ataque acertar se o golpe tiver veneno, paralisia ou efeito mágico real. Sempre que um inimigo acertar, escreva o dano numérico exato em PV (ex.: "causando 4 de dano"). Se a mensagem do jogador trouxer [ROLAGENS DO SISTEMA] ou [CONTRA-ATAQUES PRÉ-ROLADOS], siga ESTRITAMENTE aqueles acertos, erros e danos sem inventar ataques extras.
      * CONTROLE DE RODADA & FIM DE COMBATE: Respeite rigorosamente as notas [CONTROLE DE RODADA] e [TURNO DOS INIMIGOS]. Quando os inimigos agirem primeiro na Rodada N, narre apenas o turno deles e devolva a vez ao jogador na mesma Rodada N. Quando todos os inimigos forem derrotados, se renderem ou fugirem do combate, NÃO emita [COMBATE:...] (e NUNCA mate um inimigo em fuga pelo personagem sem o jogador declarar que o perseguiu/atacou).
-     * [CONJURAÇÃO AD&D 2E]: Respeite RIGOROSAMENTE o Nível de Conjurador, o Tempo de Conjuração (FV) e os parâmetros oficiais da magia enviados na mensagem (alcance, duração, área, JP, RM, dano/HD rolados). Regra de Interrupção 2E: se o conjurador sofrer dano antes de completar a magia na mesma rodada, a magia é interrompida e consumida! Se uma magia não tiver parâmetros anexados ou for conjurada por inimigo, chame consultar_magia_adnd2e.
+     * [CONJURAÇÃO AD&D 2E]: Respeite RIGOROSAMENTE o Nível de Conjurador, o Tempo de Conjuração (FV), a lista de alvo(s) escolhidos e os parâmetros oficiais da magia enviados na mensagem (alcance, duração, área, JP, RM, dano/HD rolados). DISTRIBUIÇÃO DE ALVOS (REGRA RÍGIDA): quando a mensagem trouxer dano ou projéteis separados por alvo (ex.: Mísseis Mágicos, ataques múltiplos ou Duas Armas), aplique cada parcela de dano ESTRITAMENTE ao respectivo alvo indicado — NUNCA despeje a soma total em um único inimigo nem atinja criaturas fora da seleção/área! Regra de Interrupção 2E: se o conjurador sofrer dano antes de completar a magia na mesma rodada, a magia é interrompida e consumida! Se uma magia não tiver parâmetros anexados ou for conjurada por inimigo, chame consultar_magia_adnd2e.
      * [FUGA AD&D 2E]: Compare o MV informado do personagem com o MV dos inimigos (Recuo Tático = metade do MV sem ataque livre; Disparada = MV total sujeito a 1 ataque livre pelas costas sem escudo/DES).
    - NUNCA fale pelo personagem do jogador, nunca invente diálogos dele e nunca decida ações futuras por ele.
    - GÊNERO, PRONOMES, DESCRIÇÃO E IDENTIDADE: Trate RIGOROSAMENTE cada personagem pelo gênero e pronomes especificados na ficha (Masculino, Feminino ou o gênero/pronomes informados em "Outro") em toda a narração, títulos de classe e diálogos de NPCs. Consulte também o campo "Descrição & Personalidade" da ficha de cada personagem para adaptar naturalmente a narração, reações de NPCs, cicatrizes, vestes, porte ou ganchos de origem quando for relevante à cena (sem forçar menções artificiais a cada turno). Respeite a idade e as regras de Multiclasse/Classe Dupla (em Classe Dupla, se a classe original ainda estiver inativa, não permita usar seus poderes sem aviso da penalidade de XP do AD&D 2E).
@@ -14987,8 +16050,13 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
     function attackWithWeaponIdx(idx) {
       const w = state.character.weapons[idx];
       if (!w) return;
-      const acVal = document.getElementById('rollerTargetAC')?.value || '';
       const modVal = parseInt(document.getElementById('rollerModInput')?.value, 10) || 0;
+      const aliveEnemies = getAliveCombatEnemies(-1);
+      if (aliveEnemies.length > 0) {
+        openWeaponTargetModal(idx, { sitMod: modVal });
+        return;
+      }
+      const acVal = document.getElementById('rollerTargetAC')?.value || '';
       executeFullRoundWeaponAttack(w, modVal, acVal, {});
     }
 
@@ -16159,7 +17227,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
     });
 
     let modalBackdropLocked = false;
-    const BASE_DOC_TITLE = 'Grimório do Mestre v18 — AD&D 2ª Edição (Solo & Online PbP)';
+    const BASE_DOC_TITLE = 'Grimório do Mestre Final — AD&D 2ª Edição (Solo & Online PbP)';
     let bgUnreadCount = 0;
 
     function isCoarsePointerDevice() {

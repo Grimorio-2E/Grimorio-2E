@@ -14756,8 +14756,9 @@ ${sampleText}`
     }
 
     function executeCombatWeaponChoice(msgIdx, wpnIdx) {
+      const c = state.character;
       const msg = state.messages[msgIdx];
-      const w = state.character.weapons[wpnIdx];
+      const w = c.weapons[wpnIdx];
       if (!w) return;
 
       const targetSel = document.getElementById(`combatTargetSel_${msgIdx}`);

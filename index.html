@@ -498,12 +498,23 @@
     body.theme-night ::-webkit-scrollbar-track { background: #1a1410; }
     body.theme-night ::-webkit-scrollbar-thumb { background: #5d4530; }
     body.theme-night mark.chronicle-hit { background-color: #9e6b1d; color: #fff8e7; }
+    body.theme-night mark.chronicle-hit.chronicle-hit-active {
+      background-color: #e07b24;
+      color: #17120e;
+      outline: 2px solid #fde68a;
+    }
 
     mark.chronicle-hit {
       background-color: #f6d57a;
       color: #261a11;
       border-radius: 2px;
       padding: 0 1px;
+    }
+    mark.chronicle-hit.chronicle-hit-active {
+      background-color: #c85a17;
+      color: #fffaf0;
+      outline: 2px solid #7b211e;
+      font-weight: 700;
     }
 
     /* Impressão limpa / Salvar PDF do "Livro da Campanha" no Chrome */
@@ -1231,9 +1242,13 @@
 
         <!-- Barra de Busca Local na Crônica -->
         <div id="chronicleSearchBar" class="hidden shrink-0 px-2.5 sm:px-3 py-1.5 border-b border-sepia-400 bg-parchment-100 font-mono flex items-center gap-1.5">
-          <input id="chronicleSearchInput" type="text" placeholder="Filtrar crônica (NPC, pista, senha, local)..." class="input-parchment flex-1 rounded px-2 py-1 text-xs min-w-0" />
-          <span id="chronicleSearchCount" class="text-[10px] text-sepia-700 whitespace-nowrap"></span>
-          <button type="button" onclick="clearChronicleSearch()" class="btn-bronze px-2 py-1 rounded text-[10px]" title="Fechar busca">✕</button>
+          <input id="chronicleSearchInput" type="text" placeholder="Buscar na crônica (NPC, pista, senha, local)..." class="input-parchment flex-1 rounded px-2 py-1 text-xs min-w-0" />
+          <span id="chronicleSearchCount" class="text-[10px] text-sepia-700 whitespace-nowrap font-semibold"></span>
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button type="button" id="btnChronicleSearchPrev" onclick="navigateChronicleSearch(-1)" disabled class="btn-bronze px-1.5 py-1 rounded text-[10px] leading-none disabled:opacity-40" title="Ocorrência anterior (Shift+Enter)">▲</button>
+            <button type="button" id="btnChronicleSearchNext" onclick="navigateChronicleSearch(1)" disabled class="btn-bronze px-1.5 py-1 rounded text-[10px] leading-none disabled:opacity-40" title="Próxima ocorrência (Enter)">▼</button>
+          </div>
+          <button type="button" onclick="clearChronicleSearch()" class="btn-bronze px-2 py-1 rounded text-[10px]" title="Fechar busca (Esc)">✕</button>
         </div>
 
         <!-- Cabeçalho visível apenas na impressão / PDF -->
@@ -1808,8 +1823,15 @@
       apiKey: '',
       model: 'gemini-3.5-flash-lite',
       customModel: '',
-      contextProfile: 'standard' // 'economy' | 'standard' | 'immersion'
+      contextProfile: 'standard', // 'economy' | 'standard' | 'immersion'
+      narrativeTemp: 0.72 // 0.60 (Fiel) | 0.72 (Equilibrado) | 0.85 (Criativo)
     };
+
+    function getNarrativeTemperature() {
+      const t = parseFloat(aiConfig.narrativeTemp);
+      if (isNaN(t)) return 0.72;
+      return Math.max(0.2, Math.min(1.2, t));
+    }
 
     const CONTEXT_PROFILES = {
       economy:   { maxMsgs: 8,  maxChunks: 6,  maxChars: 8500,  label: 'Enxuto (Economia de tokens)' },
@@ -2146,8 +2168,12 @@
       agentsConfig: {
         scribeEnabled: true,
         scribeSmartSkip: true,
-        chronicleEnabled: true
+        chronicleEnabled: true,
+        architectEnabled: true
       },
+      sceneAnchor: { location: '', timeWeather: '', present: '', canonicalFacts: '' },
+      adventureBlueprint: '',
+      directorBeat: '',
       activeEffects: [],
       combatTracker: { active: false, round: 0, enemies: [] },
       lastSoloChronicleCount: 0,
@@ -2204,6 +2230,8 @@
           }
           aiConfig.customModel = normalizeModelName(parsed.customModel || '');
           aiConfig.contextProfile = ['economy', 'standard', 'immersion'].includes(parsed.contextProfile) ? parsed.contextProfile : 'standard';
+          const savedTemp = parseFloat(parsed.narrativeTemp);
+          aiConfig.narrativeTemp = (!isNaN(savedTemp) && savedTemp >= 0.2 && savedTemp <= 1.2) ? savedTemp : 0.72;
         }
       } catch (e) {
         console.warn('Erro ao carregar config de IA:', e);
@@ -2967,6 +2995,9 @@
             currentChapter: state.currentChapter,
             activeSetting: state.activeSetting,
             campaignMaturity: state.campaignMaturity || 'padrao',
+            sceneAnchor: state.sceneAnchor || createEmptySceneAnchor(),
+            adventureBlueprint: state.adventureBlueprint || '',
+            directorBeat: state.directorBeat || '',
             activeEffects: state.activeEffects || [],
             combatTracker: state.combatTracker || { active: false, round: 0, enemies: [] }
           });
@@ -2991,6 +3022,9 @@
             campaignMaturity: state.campaignMaturity || 'padrao',
             currentChapter: state.currentChapter || '',
             campaignMemory: options.importCurrent ? (state.campaignMemory || '') : '',
+            sceneAnchor: options.importCurrent ? (state.sceneAnchor || createEmptySceneAnchor()) : createEmptySceneAnchor(),
+            adventureBlueprint: options.importCurrent ? (state.adventureBlueprint || '') : '',
+            directorBeat: options.importCurrent ? (state.directorBeat || '') : '',
             partyManaged: true,
             partyMembers: isHumanInit ? null : { [mpState.playerId]: true },
             round: 1,
@@ -3076,6 +3110,15 @@
             state.campaignMemory = mpState.meta.campaignMemory;
             const ta = document.getElementById('campaignMemory');
             if (ta && document.activeElement !== ta) ta.value = state.campaignMemory;
+          }
+          if (mpState.meta.sceneAnchor && typeof mpState.meta.sceneAnchor === 'object') {
+            state.sceneAnchor = { ...createEmptySceneAnchor(), ...mpState.meta.sceneAnchor };
+          }
+          if (typeof mpState.meta.adventureBlueprint === 'string') {
+            state.adventureBlueprint = mpState.meta.adventureBlueprint;
+          }
+          if (typeof mpState.meta.directorBeat === 'string') {
+            state.directorBeat = mpState.meta.directorBeat;
           }
           updateMultiplayerHeaderUI();
           renderPartyBar();
@@ -3456,6 +3499,9 @@
         state.currentChapter = mpState.soloSnapshot.currentChapter || '';
         state.activeSetting = mpState.soloSnapshot.activeSetting || '';
         state.campaignMaturity = mpState.soloSnapshot.campaignMaturity || 'padrao';
+        state.sceneAnchor = { ...createEmptySceneAnchor(), ...(mpState.soloSnapshot.sceneAnchor || {}) };
+        state.adventureBlueprint = mpState.soloSnapshot.adventureBlueprint || '';
+        state.directorBeat = mpState.soloSnapshot.directorBeat || '';
         state.activeEffects = mpState.soloSnapshot.activeEffects || [];
         state.combatTracker = mpState.soloSnapshot.combatTracker || { active: false, round: 0, enemies: [] };
         mpState.soloSnapshot = null;
@@ -3863,10 +3909,13 @@
         }
 
         const recentContext = recentMsgs.slice(-6).map(m => m.text).join(' ');
-        const searchQuery = `${userPromptText} ${recentContext} ${(state.campaignMemory || '').slice(0, 600)}`;
-        const chunks = retrieveRelevantGrimoireChunks(searchQuery, state.currentChapter, ctxLim.maxChunks, ctxLim.maxChars);
+        const anchorLoc = getCurrentSceneAnchor().location || '';
+        const effectiveFocus = [state.currentChapter, anchorLoc].filter(Boolean).join(' ');
+        const searchQuery = `${userPromptText} ${recentContext} ${anchorLoc} ${(state.campaignMemory || '').slice(0, 600)}`;
+        const chunks = retrieveRelevantGrimoireChunks(searchQuery, effectiveFocus, ctxLim.maxChunks, ctxLim.maxChars);
         const systemPrompt = buildSystemPrompt(chunks);
-        const useCompendiumTool = Boolean(state.compendiumConfig?.autoConsult);
+        const activeTools = getActiveDmTools();
+        const hasTools = Boolean(activeTools);
         const workingContents = [...historyContents];
         const compendiumConsults = [];
 
@@ -3877,7 +3926,7 @@
             contents: contentsArr,
             systemInstruction: { parts: [{ text: systemPrompt }] }
           };
-          if (allowTools) reqPayload.tools = COMPENDIUM_TOOL_DECLARATION;
+          if (allowTools && activeTools) reqPayload.tools = activeTools;
           try {
             return await callGeminiDetailed(reqPayload);
           } catch (toolErr) {
@@ -3889,13 +3938,18 @@
           }
         };
 
-        let dmRes = await invokeDM(workingContents, useCompendiumTool);
+        let dmRes = await invokeDM(workingContents, hasTools);
         let toolRounds = 0;
 
         while (dmRes.functionCalls && dmRes.functionCalls.length > 0 && toolRounds < 2) {
           toolRounds++;
           const antiSpoiler = state.compendiumConfig?.antiSpoiler !== false;
-          setKeeperTypingStatus(antiSpoiler ? '🐉 O Mestre consulta o Compêndio atrás do escudo' : '🐉 Consultando Compêndio 2E...');
+          const isPdfLookup = dmRes.functionCalls.some(fc => fc.name === 'consultar_grimorio_pdf');
+          setKeeperTypingStatus(
+            isPdfLookup
+              ? '📚 O Mestre consulta o módulo no Grimório atrás do escudo'
+              : (antiSpoiler ? '🐉 O Mestre consulta o Compêndio atrás do escudo' : '🐉 Consultando Compêndio 2E...')
+          );
 
           if (dmRes.rawCandidate?.content) {
             workingContents.push(dmRes.rawCandidate.content);
@@ -3919,6 +3973,11 @@
               responseParts.push({
                 functionResponse: { name: fc.name, response: spellRes }
               });
+            } else if (fc.name === 'consultar_grimorio_pdf') {
+              const pdfRes = lookupGrimoirePdfForDM(fc.args?.consulta || '', fc.args?.capitulo_ou_sala || '');
+              responseParts.push({
+                functionResponse: { name: fc.name, response: pdfRes }
+              });
             } else {
               responseParts.push({
                 functionResponse: { name: fc.name, response: { erro: 'Ferramenta desconhecida.' } }
@@ -3926,7 +3985,7 @@
             }
           }
           workingContents.push({ role: 'user', parts: responseParts });
-          dmRes = await invokeDM(workingContents, toolRounds < 2 && useCompendiumTool);
+          dmRes = await invokeDM(workingContents, toolRounds < 2 && hasTools);
         }
 
         let fullReply = dmRes.text || '';
@@ -4156,6 +4215,7 @@
         const hostHasSheet = Boolean(mpState.players && mpState.players[mpState.playerId]);
         const scribeOn = state.agentsConfig?.scribeEnabled !== false;
         const cronOn = state.agentsConfig?.chronicleEnabled !== false;
+        const archOn = state.agentsConfig?.architectEnabled !== false;
 
         const allEntries = Object.entries(mpState.players || {}).filter(([, p]) => p && p.character);
         const partyEntries = allEntries.filter(([pid]) => isPlayerInParty(pid));
@@ -4222,8 +4282,9 @@
                 <button type="button" onclick="openHostDirectiveModal()" class="btn-tsrblue px-2.5 py-1 rounded text-[11px]">${state.hostSecretNote ? '✒ Editar Diretriz Oculta ✓' : '✒ Diretriz Oculta ao Mestre'}</button>
                 <button type="button" onclick="toggleAgentFlag('scribeEnabled')" class="px-2 py-1 rounded text-[10.5px] border font-bold ${scribeOn ? 'bg-moss-100 border-moss-700 text-moss-800' : 'bg-parchment-200 border-sepia-400 text-sepia-600'}">🤖 Escriba: ${scribeOn ? 'ON' : 'OFF'}</button>
                 <button type="button" onclick="toggleAgentFlag('chronicleEnabled')" class="px-2 py-1 rounded text-[10.5px] border font-bold ${cronOn ? 'bg-moss-100 border-moss-700 text-moss-800' : 'bg-parchment-200 border-sepia-400 text-sepia-600'}">📚 Cronista: ${cronOn ? 'ON' : 'OFF'}</button>
+                <button type="button" onclick="toggleAgentFlag('architectEnabled')" class="px-2 py-1 rounded text-[10.5px] border font-bold ${archOn ? 'bg-moss-100 border-moss-700 text-moss-800' : 'bg-parchment-200 border-sepia-400 text-sepia-600'}">🏛 Arquiteto: ${archOn ? 'ON' : 'OFF'}</button>
               </div>
-              <p class="text-[9.5px] text-sepia-600">Escriba sugere ajustes de PV/XP/itens após cada rodada (1 clique para aplicar). Cronista atualiza a Memória a cada 6 rodadas.</p>
+              <p class="text-[9.5px] text-sepia-600">Escriba sugere ajustes de PV/XP/itens e rastreia o local. Cronista + Diretor atualiza o Estado Canônico (3ª rod., depois a cada 4). Arquiteto cria o dossiê secreto em aventuras do zero.</p>
             `}
             <div class="flex flex-wrap gap-1.5 pt-1.5 border-t border-sepia-300">
               <button type="button" onclick="archiveRoomChronicle()" class="btn-bronze px-2.5 py-1 rounded text-[10.5px]" title="Baixar backup completo da sala e limpar mensagens antigas">🗄 Arquivar Sala</button>
@@ -5116,10 +5177,252 @@
       return null;
     }
 
-    // ==================== AGENTE ESCRIBA (CONTROLE DE FICHA EM JSON) ====================
+    // ==================== ESTADO CANÔNICO DA CENA, ARQUITETO & DIRETOR DE RITMO ====================
+    function createEmptySceneAnchor() {
+      return { location: '', timeWeather: '', present: '', canonicalFacts: '' };
+    }
+
+    function getCurrentSceneAnchor() {
+      const raw = (isOnlineMode() && mpState.meta?.sceneAnchor) ? mpState.meta.sceneAnchor : state.sceneAnchor;
+      return {
+        location: String(raw?.location || '').trim(),
+        timeWeather: String(raw?.timeWeather || '').trim(),
+        present: String(raw?.present || '').trim(),
+        canonicalFacts: String(raw?.canonicalFacts || '').trim()
+      };
+    }
+
+    async function persistSceneAnchor(nextObj) {
+      const clean = {
+        location: String(nextObj?.location || '').trim().slice(0, 180),
+        timeWeather: String(nextObj?.timeWeather || '').trim().slice(0, 140),
+        present: String(nextObj?.present || '').trim().slice(0, 260),
+        canonicalFacts: String(nextObj?.canonicalFacts || '').trim().slice(0, 700)
+      };
+      state.sceneAnchor = clean;
+      if (isOnlineMode()) {
+        if (!mpState.meta) mpState.meta = {};
+        mpState.meta.sceneAnchor = clean;
+        await getRoomRef('meta/sceneAnchor').set(sanitizeForFirebase(clean)).catch(() => {});
+      } else {
+        saveState();
+      }
+    }
+
+    function getCurrentAdventureBlueprint() {
+      const val = (isOnlineMode() && typeof mpState.meta?.adventureBlueprint === 'string')
+        ? mpState.meta.adventureBlueprint
+        : (state.adventureBlueprint || '');
+      return String(val || '').trim();
+    }
+
+    async function persistAdventureBlueprint(text) {
+      const clean = String(text || '').trim().slice(0, 2400);
+      state.adventureBlueprint = clean;
+      if (isOnlineMode()) {
+        if (!mpState.meta) mpState.meta = {};
+        mpState.meta.adventureBlueprint = clean;
+        await getRoomRef('meta/adventureBlueprint').set(clean).catch(() => {});
+      } else {
+        saveState();
+      }
+    }
+
+    function getCurrentDirectorBeat() {
+      const val = (isOnlineMode() && typeof mpState.meta?.directorBeat === 'string')
+        ? mpState.meta.directorBeat
+        : (state.directorBeat || '');
+      return String(val || '').trim();
+    }
+
+    async function persistDirectorBeat(text) {
+      const clean = String(text || '').trim().slice(0, 500);
+      state.directorBeat = clean;
+      if (isOnlineMode()) {
+        if (!mpState.meta) mpState.meta = {};
+        mpState.meta.directorBeat = clean;
+        await getRoomRef('meta/directorBeat').set(clean).catch(() => {});
+      } else {
+        saveState();
+      }
+    }
+
+    function appendCanonicalFact(existingFacts, newFact) {
+      const cleanNew = String(newFact || '').trim();
+      if (!cleanNew || cleanNew.length < 4) return String(existingFacts || '').trim();
+      const parts = String(existingFacts || '')
+        .split(/\s*[;\n]+\s*/)
+        .map(s => s.trim())
+        .filter(Boolean);
+      const normNew = normalizeText(cleanNew);
+      if (parts.some(p => {
+        const np = normalizeText(p);
+        return np === normNew || (normNew.length >= 12 && (np.includes(normNew) || normNew.includes(np)));
+      })) {
+        return parts.join('; ');
+      }
+      parts.push(cleanNew);
+      return parts.slice(-8).join('; ').slice(0, 700);
+    }
+
+    async function applySceneUpdateFromScribe(sceneUpd) {
+      if (!sceneUpd || typeof sceneUpd !== 'object') return;
+      const cur = getCurrentSceneAnchor();
+      let changed = false;
+      const next = { ...cur };
+      if (typeof sceneUpd.location === 'string' && sceneUpd.location.trim().length >= 3) {
+        const loc = sceneUpd.location.trim();
+        if (normalizeText(loc) !== normalizeText(cur.location)) {
+          next.location = loc;
+          changed = true;
+        }
+      }
+      if (typeof sceneUpd.timeWeather === 'string' && sceneUpd.timeWeather.trim().length >= 3) {
+        const tw = sceneUpd.timeWeather.trim();
+        if (normalizeText(tw) !== normalizeText(cur.timeWeather)) {
+          next.timeWeather = tw;
+          changed = true;
+        }
+      }
+      if (typeof sceneUpd.present === 'string' && sceneUpd.present.trim().length >= 2) {
+        const pr = sceneUpd.present.trim();
+        if (normalizeText(pr) !== normalizeText(cur.present)) {
+          next.present = pr;
+          changed = true;
+        }
+      }
+      if (typeof sceneUpd.newFact === 'string' && sceneUpd.newFact.trim().length >= 4) {
+        const merged = appendCanonicalFact(cur.canonicalFacts, sceneUpd.newFact);
+        if (merged !== cur.canonicalFacts) {
+          next.canonicalFacts = merged;
+          changed = true;
+        }
+      }
+      if (changed) {
+        await persistSceneAnchor(next);
+      }
+      // Se houver PDFs ativos e o Escriba identificou mudança de sala/capítulo, refina o foco automático sem sobrescrever o campo manual
+      if (typeof sceneUpd.moduleFocus === 'string' && sceneUpd.moduleFocus.trim().length >= 3 && getActiveGrimoireDocs().length > 0) {
+        const focus = sceneUpd.moduleFocus.trim().slice(0, 90);
+        if (!next.location || !normalizeText(next.location).includes(normalizeText(focus))) {
+          next.location = next.location ? `${next.location} (${focus})` : focus;
+          await persistSceneAnchor(next);
+        }
+      }
+    }
+
+    async function saveSceneAnchorFromModal() {
+      const next = {
+        location: document.getElementById('sceneAnchorLocation')?.value || '',
+        timeWeather: document.getElementById('sceneAnchorTimeWeather')?.value || '',
+        present: document.getElementById('sceneAnchorPresent')?.value || '',
+        canonicalFacts: document.getElementById('sceneAnchorFacts')?.value || ''
+      };
+      await persistSceneAnchor(next);
+      showToast('📍 Estado Canônico da Cena atualizado! O Mestre IA seguirá esta âncora.');
+      openPartyExploreModal();
+    }
+
+    async function clearSceneAnchor() {
+      await persistSceneAnchor(createEmptySceneAnchor());
+      showToast('Âncora da cena limpa.');
+      openPartyExploreModal();
+    }
+
+    function openAdventureBlueprintSpoilerModal() {
+      const bp = getCurrentAdventureBlueprint();
+      if (!bp) {
+        showToast('Nenhum Dossiê Secreto do Arquiteto ativo nesta aventura.');
+        return;
+      }
+      openModal(
+        '⚠️ Aviso de Spoiler — Dossiê Secreto',
+        `<div class="space-y-2.5 text-xs font-mono text-sepia-900">
+           <p>O <strong>Dossiê Secreto do Arquiteto</strong> contém a trama oculta, o vilão, os segredos dos NPCs e a cadeia de pistas gerada nos bastidores para manter a aventura consistente.</p>
+           <p class="text-crimson-800 font-semibold">Deseja realmente revelar (e poder editar) este dossiê?</p>
+         </div>`,
+        `<button type="button" onclick="openPartyExploreModal()" class="px-3 py-1.5 text-xs text-sepia-700">Voltar (sem spoilers)</button>
+         <button type="button" onclick="revealAdventureBlueprintEditor()" class="btn-crimson px-3.5 py-1.5 rounded text-xs">👁 Revelar Dossiê</button>`
+      );
+    }
+
+    function revealAdventureBlueprintEditor() {
+      const bp = getCurrentAdventureBlueprint();
+      const beat = getCurrentDirectorBeat();
+      openModal(
+        '🏛 Dossiê Secreto do Arquiteto (Editável)',
+        `<div class="space-y-3 text-xs font-mono">
+           <div>
+             <label class="block text-[10px] font-bold text-crimson-800 uppercase mb-1">Roteiro Secreto da Aventura</label>
+             <textarea id="editBlueprintArea" rows="10" class="input-parchment w-full rounded p-2 text-xs leading-relaxed">${escapeHtml(bp)}</textarea>
+           </div>
+           ${beat ? `<div class="bg-parchment-50 border border-sepia-400 rounded p-2">
+             <div class="text-[10px] font-bold text-tsrblue-800 uppercase mb-0.5">🎬 Diretor de Ritmo (Última nota interna)</div>
+             <div class="text-[11px] text-sepia-800 whitespace-pre-wrap">${escapeHtml(beat)}</div>
+           </div>` : ''}
+         </div>`,
+        `<button type="button" onclick="clearAdventureBlueprint()" class="mr-auto px-2.5 py-1.5 text-xs text-crimson-700 hover:underline">🗑 Limpar</button>
+         <button type="button" onclick="openPartyExploreModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+         <button type="button" onclick="saveEditedAdventureBlueprint()" class="btn-crimson px-3.5 py-1.5 rounded text-xs">Salvar Dossiê</button>`
+      );
+    }
+
+    async function saveEditedAdventureBlueprint() {
+      const val = document.getElementById('editBlueprintArea')?.value || '';
+      await persistAdventureBlueprint(val);
+      showToast('🏛 Dossiê Secreto atualizado.');
+      openPartyExploreModal();
+    }
+
+    async function clearAdventureBlueprint() {
+      await persistAdventureBlueprint('');
+      await persistDirectorBeat('');
+      showToast('Dossiê Secreto e nota do Diretor limpos.');
+      openPartyExploreModal();
+    }
+
+    // ==================== AGENTE ARQUITETO DE CAMPANHA (1x EM AVENTURAS DO ZERO) ====================
+    async function generateAdventureBlueprint(mode, settingLabel, seed, partySummary) {
+      if (state.agentsConfig?.architectEnabled === false || !getActiveApiKey()) return '';
+      try {
+        const matLabel = CAMPAIGN_MATURITY_PROFILES[getActiveCampaignMaturity()]?.label || 'Padrão';
+        const prompt = `Você é o AGENTE ARQUITETO DE CAMPANHA de AD&D 2ª Edição. Crie um DOSSIÊ SECRETO DE BASTIDORES (confidencial, apenas para o Mestre IA — máximo 16 linhas) que sirva de espinha dorsal coerente para esta aventura criada do zero.
+
+CENÁRIO: ${settingLabel}
+MATURIDADE/TOM: ${matLabel}
+PERSONAGEM(NS): ${partySummary}
+${seed.customHook ? `PREMISSA DO JOGADOR: ${seed.customHook}` : `LOCAL INICIAL: ${seed.location}\nCLIMA/MOMENTO: ${seed.weather}\nINCIDENTE (${seed.styleLabel}): ${seed.incident}\nCOMPLICAÇÃO: ${seed.complication}`}
+
+Retorne APENAS texto estruturado nestes 4 blocos exatos (curto, concreto e sem enrolação):
+ÂNCORA GEOGRÁFICA INEGOCIÁVEL:
+- Domínio/Região exata (NUNCA misturar com outras regiões famosas do cenário) e 3 a 4 locais-chave nomeados dentro desta mesma região.
+VILÃO & RELÓGIO DA AMEAÇA:
+- Quem está por trás, motivação real e 3 estágios curtos (Estágio 1, 2, 3) do que ocorre nos bastidores se o grupo demorar.
+ELENCO FIXO (3-5 NPCS):
+- Nome — Papel — Lealdade — Segredo curto.
+CADEIA DE PISTAS (3-4 INDÍCIOS):
+- Pistas concretas que conectam a cena inicial ao clímax.`;
+
+        const res = await callGeminiDetailed({
+          generationConfig: { temperature: 0.45, maxOutputTokens: 900 },
+          contents: [{ parts: [{ text: prompt }] }]
+        }, null, null, 1);
+
+        const bp = String(res.text || '').trim();
+        if (bp.length > 40) {
+          await persistAdventureBlueprint(bp);
+          return bp;
+        }
+      } catch (err) {
+        console.warn('Agente Arquiteto ignorado nesta abertura:', err.message);
+      }
+      return '';
+    }
+
+    // ==================== AGENTE ESCRIBA + GUARDIÃO DE CENA (JSON) ====================
     function shouldRunScribeHeuristic(playerTurnText, dmReplyText) {
       const combined = `${playerTurnText || ''} ${dmReplyText || ''}`;
-      return /(?:ataque|dano|feriment|sangr|cura|curar|pv|hp|xp|experi[êe]ncia|tesouro|moeda|\bpo\b|\bpp\b|\bpc\b|\bpl\b|\bpe\b|ouro|prata|saque|encontr(?:a|ou)|peg(?:a|ou)|guard(?:a|ou)|receb|recompens|envenen|paralis|medo|horror|b[êe]n[çc][ãa]o|aben[çc]oa|conjur|magia|poc[ãa]o|po[çc][ãa]o|pergaminho|derrot|morre|cai|golpe|espada|flecha|imposi[çc][ãa]o|inspirar|escudo|combate|damage|heal|gold|loot)/i.test(combined);
+      return /(?:ataque|dano|feriment|sangr|cura|curar|pv|hp|xp|experi[êe]ncia|tesouro|moeda|\bpo\b|\bpp\b|\bpc\b|\bpl\b|\bpe\b|ouro|prata|saque|encontr(?:a|ou)|peg(?:a|ou)|guard(?:a|ou)|receb|recompens|envenen|paralis|medo|horror|b[êe]n[çc][ãa]o|aben[çc]oa|conjur|magia|poc[ãa]o|po[çc][ãa]o|pergaminho|derrot|morre|cai|golpe|espada|flecha|imposi[çc][ãa]o|inspirar|escudo|combate|damage|heal|gold|loot|entr(?:a|ou)|cheg(?:a|ou)|saimos|sa[ií]mos|abro a porta|quarto|sala|corredor|taverna|mans[aã]o|cripta|masmorra|c[âa]mara|pista|cad[aá]ver|corpo|trancad|chave|carta|di[aá]rio)/i.test(combined);
     }
 
     async function runScribeAgent(playerTurnText, dmReplyText) {
@@ -5145,13 +5448,18 @@
 
         const tracker = getCurrentCombatTracker();
         const enemiesList = (tracker.enemies || []).map(e => `${e.name} (PV ${e.hp}/${e.hpMax})`).join(', ');
+        const curAnchor = getCurrentSceneAnchor();
+        const hasPdfs = getActiveGrimoireDocs().length > 0;
 
-        const scribePrompt = `Você é o AGENTE ESCRIBA de AD&D 2ª Edição. Analise APENAS o que aconteceu nesta rodada (ação do jogador + resposta do Mestre) e extraia alterações CONCRETAS e EXPLÍCITAS de ficha e dano em inimigos.
-NUNCA invente dano, XP ou tesouro que não estejam explicitamente narrados pelo Mestre. Se nada mudou na ficha, retorne arrays vazios.
+        const scribePrompt = `Você é o AGENTE ESCRIBA & GUARDIÃO DE CENA de AD&D 2ª Edição. Analise APENAS o que aconteceu nesta rodada (ação do jogador + resposta do Mestre) e extraia:
+1) alterações CONCRETAS e EXPLÍCITAS de ficha e dano em inimigos;
+2) atualização silenciosa do Estado Canônico da Cena (local exato, horário/clima, presentes ou fato imutável novo) caso tenham mudado ou sido revelados.
+NUNCA invente dano, XP ou tesouro que não estejam explicitamente narrados pelo Mestre.
 
 PERSONAGENS NA MESA:
 ${JSON.stringify(partyList)}
 ${enemiesList ? `INIMIGOS EM COMBATE: ${enemiesList}` : ''}
+ESTADO CANÔNICO ATUAL DA CENA: ${JSON.stringify(curAnchor)}
 
 AÇÃO DA RODADA:
 ${String(playerTurnText || '').slice(0, 1200)}
@@ -5176,7 +5484,14 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
   ],
   "enemyUpdates": [
     { "name": "Nome do inimigo", "damageTaken": 0, "defeated": false }
-  ]
+  ],
+  "sceneUpdate": {
+    "location": "",
+    "timeWeather": "",
+    "present": "",
+    "newFact": "",
+    "moduleFocus": ""
+  }
 }
 Regras:
 - hpDelta negativo = dano sofrido; positivo = cura recebida.
@@ -5184,12 +5499,13 @@ Regras:
 - effectsAdded: objetos {"name": "Nome da magia/efeito", "rounds": 6, "note": "efeito curto"} apenas para buffs/magias com duração iniciados nesta rodada.
 - Se o Mestre conceder XP ou tesouro "para cada aventureiro" ou "para o grupo", crie uma entrada em characterUpdates para CADA personagem listado em PERSONAGENS NA MESA com sua parcela.
 - Inclua em characterUpdates SOMENTE personagens que tiveram pelo menos uma alteração real.
-- Em enemyUpdates, marque "defeated": true SOMENTE se o Mestre narrou explicitamente que aquele inimigo morreu, caiu inconsciente/desfalecido, se rendeu ou fugiu do combate. Se o inimigo sobreviveu e continua lutando (mesmo ferido ou listado em [COMBATE:...]), mantenha "defeated": false.`;
+- Em enemyUpdates, marque "defeated": true SOMENTE se o Mestre narrou explicitamente que aquele inimigo morreu, caiu inconsciente/desfalecido, se rendeu ou fugiu do combate. Se o inimigo sobreviveu e continua lutando (mesmo ferido ou listado em [COMBATE:...]), mantenha "defeated": false.
+- Em sceneUpdate: preencha apenas os campos que realmente mudaram ou foram estabelecidos nesta rodada (deixe "" se não mudou). Em "location", preserve sempre o domínio/cidade + local específico (ex.: "Mordent — Mansão von Roelen, Quarto do Barão"). Em "newFact", registre no máximo 1 fato imutável importante revelado (ex.: "Barão encontrado morto com 2 perfurações sem sangue; porta trancada por dentro").${hasPdfs ? ' Em "moduleFocus", se o grupo entrou em outra sala/área/capítulo do módulo PDF, coloque o nome/número curto dessa área.' : ''}`;
 
         const res = await callGeminiDetailed({
           generationConfig: {
             temperature: 0.1,
-            maxOutputTokens: 900,
+            maxOutputTokens: 1050,
             responseMimeType: 'application/json'
           },
           contents: [{ parts: [{ text: scribePrompt }] }]
@@ -5201,6 +5517,11 @@ Regras:
         // Aplica atualizações de PV de inimigos silenciosamente no rastreador oculto
         if (Array.isArray(data.enemyUpdates) && data.enemyUpdates.length) {
           await applyEnemyUpdatesFromScribe(data.enemyUpdates);
+        }
+
+        // Atualiza silenciosamente o Estado Canônico da Cena (local, clima, presentes, fatos)
+        if (data.sceneUpdate && typeof data.sceneUpdate === 'object') {
+          await applySceneUpdateFromScribe(data.sceneUpdate);
         }
 
         // Filtra sugestões reais de ficha
@@ -5447,48 +5768,71 @@ Regras:
       return `<div class="mt-2.5 pt-2 border-t border-sepia-400/60 space-y-1.5">${cards}</div>`;
     }
 
-    // ==================== AGENTE CRONISTA AUTOMÁTICO (A CADA 6 RODADAS) ====================
-    async function maybeRunAutoChronicle() {
-      if (!state.agentsConfig?.chronicleEnabled || !getActiveApiKey()) return;
-      try {
-        if (isOnlineMode()) {
-          const curRound = mpState.meta?.round || 1;
-          const lastCron = mpState.meta?.lastChronicleRound || 0;
-          if (curRound - lastCron < 6) return;
-          await getRoomRef('meta').update({ lastChronicleRound: curRound });
-        } else {
-          const modelCount = state.messages.filter(m => m.role === 'model').length;
-          if (modelCount < 6 || (modelCount - (state.lastSoloChronicleCount || 0)) < 6) return;
-          state.lastSoloChronicleCount = modelCount;
-        }
+    // ==================== AGENTE CRONISTA + GUARDIÃO + DIRETOR DE RITMO (3ª RODADA, DEPOIS A CADA 4) ====================
+    async function runCanonicalChroniclePass(maxRecentMsgs = 16, silentAuto = true) {
+      const transcript = state.messages
+        .filter(m => m.role === 'user' || m.role === 'model')
+        .slice(-maxRecentMsgs)
+        .map(m => `${m.role === 'user' ? 'Grupo' : 'Mestre'}: ${m.text}`)
+        .join('\n\n')
+        .slice(0, 9500);
 
-        const transcript = state.messages
-          .filter(m => m.role === 'user' || m.role === 'model')
-          .slice(-16)
-          .map(m => `${m.role === 'user' ? 'Grupo' : 'Mestre'}: ${m.text}`)
-          .join('\n\n')
-          .slice(0, 9000);
+      const curAnchor = getCurrentSceneAnchor();
+      const blueprint = getCurrentAdventureBlueprint();
+      const activeMaps = getActiveGrimoireDocs()
+        .filter(d => d.moduleMap && d.moduleMap.trim())
+        .map(d => `[${d.name}]\n${d.moduleMap.trim().slice(0, 900)}`)
+        .join('\n\n');
+      const secretGuide = blueprint || activeMaps;
 
-        const payload = {
-          generationConfig: { temperature: 0.25, maxOutputTokens: 800 },
-          contents: [{
-            parts: [{
-              text: `Você é o AGENTE CRONISTA de AD&D 2E. Atualize a Memória da Campanha de forma organizada e concisa (máximo 14 linhas) dividindo em:
-- EVENTOS: resumo objetivo do que já aconteceu
-- NPCS: nome e atitude (aliado/neutro/hostil)
-- MISSÕES & PISTAS: objetivos em aberto
+      const prompt = `Você é o AGENTE CRONISTA, GUARDIÃO DE CONTINUIDADE e DIRETOR DE RITMO de AD&D 2ª Edição.
+Analise a memória anterior, o estado canônico atual e as rodadas recentes para consolidar a continuidade da campanha sem contradições.
 
+CENÁRIO ATIVO: ${state.activeSetting || 'AD&D 2E'}
+ESTADO CANÔNICO ATUAL: ${JSON.stringify(curAnchor)}
 MEMÓRIA ANTERIOR:
 ${state.campaignMemory || 'Nenhuma'}
+${secretGuide ? `\nROTEIRO/MÓDULO SECRETO (CONFIDENCIAL — USE APENAS PARA O CAMPO directorBeat; NÃO COLOQUE SPOILERS EM memoryText):\n${secretGuide.slice(0, 1800)}` : ''}
 
 RODADAS RECENTES:
-${transcript}`
-            }]
-          }]
-        };
-        const summary = await callGeminiWithBackoff(payload, null, null, 1);
-        if (summary && summary.trim().length > 25) {
-          state.campaignMemory = summary.trim();
+${transcript}
+
+Retorne ESTRITAMENTE um JSON válido neste formato:
+{
+  "sceneAnchor": {
+    "location": "Domínio/Região exata — Local específico atual (ex.: Mordent — Mansão von Roelen, Quarto do Barão)",
+    "timeWeather": "Horário e clima atuais",
+    "present": "Quem está presente na cena atual (e quem ficou fora/partiu)",
+    "canonicalFacts": "Fatos imutáveis já estabelecidos separados por ponto e vírgula (nomes exatos, mortes, pistas, portas trancadas, região correta)"
+  },
+  "memoryText": "Texto organizado (máximo 16 linhas) sem spoilers futuros com exatamente estes cabeçalhos:\nLOCAL EXATO & ATMOSFERA: ...\nPRESENTES NA CENA: ...\nFATOS IMUTÁVEIS: ...\nEVENTOS: ...\nNPCS: nome — papel e atitude\nMISSÕES & PISTAS: objetivos em aberto",
+  "directorBeat": "Nota confidencial de bastidores em 1 a 2 linhas para o Mestre IA (como manter o ritmo, oferecer naturalmente uma pista perdida ou fazer a ameaça avançar nos bastidores sem forçar o jogador; deixe vazio se não houver necessidade)."
+}`;
+
+      const res = await callGeminiDetailed({
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: 1100,
+          responseMimeType: 'application/json'
+        },
+        contents: [{ parts: [{ text: prompt }] }]
+      }, null, null, 1);
+
+      const parsed = safeParseJsonFromText(res.text);
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.sceneAnchor && typeof parsed.sceneAnchor === 'object') {
+          await persistSceneAnchor({
+            location: parsed.sceneAnchor.location || curAnchor.location,
+            timeWeather: parsed.sceneAnchor.timeWeather || curAnchor.timeWeather,
+            present: parsed.sceneAnchor.present || curAnchor.present,
+            canonicalFacts: parsed.sceneAnchor.canonicalFacts || curAnchor.canonicalFacts
+          });
+        }
+        if (typeof parsed.directorBeat === 'string' && parsed.directorBeat.trim()) {
+          await persistDirectorBeat(parsed.directorBeat.trim());
+        }
+        if (typeof parsed.memoryText === 'string' && parsed.memoryText.trim().length > 20) {
+          state.campaignMemory = parsed.memoryText.trim();
           const ta = document.getElementById('campaignMemory');
           if (ta) ta.value = state.campaignMemory;
           if (isOnlineMode()) {
@@ -5496,7 +5840,46 @@ ${transcript}`
           } else {
             saveState();
           }
-          showToast('📚 Agente Cronista atualizou a Memória da Campanha!');
+          return true;
+        }
+      }
+
+      // Fallback caso o modelo devolva texto livre em vez de JSON
+      const fallbackTxt = String(res.text || '').trim();
+      if (fallbackTxt.length > 25 && !fallbackTxt.startsWith('{')) {
+        state.campaignMemory = fallbackTxt;
+        const ta = document.getElementById('campaignMemory');
+        if (ta) ta.value = state.campaignMemory;
+        if (isOnlineMode()) {
+          await getRoomRef('meta').update({ campaignMemory: state.campaignMemory, updatedAt: Date.now() });
+        } else {
+          saveState();
+        }
+        return true;
+      }
+      return false;
+    }
+
+    async function maybeRunAutoChronicle() {
+      if (!state.agentsConfig?.chronicleEnabled || !getActiveApiKey()) return;
+      try {
+        if (isOnlineMode()) {
+          const curRound = mpState.meta?.round || 1;
+          const lastCron = mpState.meta?.lastChronicleRound || 0;
+          const due = (lastCron === 0 && curRound >= 3) || (lastCron > 0 && (curRound - lastCron) >= 4);
+          if (!due) return;
+          await getRoomRef('meta').update({ lastChronicleRound: curRound });
+        } else {
+          const modelCount = state.messages.filter(m => m.role === 'model').length;
+          const lastCron = state.lastSoloChronicleCount || 0;
+          const due = (lastCron === 0 && modelCount >= 3) || (lastCron > 0 && (modelCount - lastCron) >= 4);
+          if (!due) return;
+          state.lastSoloChronicleCount = modelCount;
+        }
+
+        const ok = await runCanonicalChroniclePass(16, true);
+        if (ok) {
+          showToast('📚 Agente Cronista atualizou o Estado Canônico e a Memória da Campanha!');
         }
       } catch (err) {
         console.warn('Cronista automático ignorado:', err.message);
@@ -5600,11 +5983,16 @@ ${transcript}`
     }
 
     function toggleAgentFlag(flagKey) {
-      if (!state.agentsConfig) state.agentsConfig = { scribeEnabled: true, scribeSmartSkip: true, chronicleEnabled: true };
+      if (!state.agentsConfig) state.agentsConfig = { scribeEnabled: true, scribeSmartSkip: true, chronicleEnabled: true, architectEnabled: true };
       state.agentsConfig[flagKey] = !state.agentsConfig[flagKey];
       updateMultiplayerHeaderUI();
       saveState();
-      const lbl = flagKey === 'scribeEnabled' ? 'Agente Escriba' : 'Agente Cronista';
+      const labels = {
+        scribeEnabled: 'Agente Escriba',
+        chronicleEnabled: 'Agente Cronista',
+        architectEnabled: 'Agente Arquiteto'
+      };
+      const lbl = labels[flagKey] || flagKey;
       showToast(`${lbl}: ${state.agentsConfig[flagKey] ? 'ATIVADO' : 'DESATIVADO'}.`);
       if (isOnlineMode()) openMultiplayerModal();
     }
@@ -6015,8 +6403,36 @@ ${transcript}`
           `).join('')
         : '<div class="text-[11px] italic text-sepia-600">Nenhuma fonte de luz acesa no momento.</div>';
 
+      const anchor = getCurrentSceneAnchor();
+      const hasBp = Boolean(getCurrentAdventureBlueprint());
       const bodyHtml = `
         <div class="space-y-3 text-xs font-mono">
+          <!-- Local & Estado Canônico da Cena (Âncora do Mestre IA) -->
+          <div class="bg-parchment-50 border border-tsrblue-700/45 rounded p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-display font-bold text-tsrblue-800 uppercase text-[11px]">📍 Local &amp; Estado Canônico da Cena</span>
+              <span class="text-[9.5px] text-sepia-600">Âncora fixa do Mestre IA</span>
+            </div>
+            <div class="space-y-1.5">
+              <input id="sceneAnchorLocation" type="text" value="${escapeHtml(anchor.location)}" placeholder="Local exato (ex.: Mordent — Mansão von Roelen, Quarto do Barão)" class="input-parchment w-full rounded px-2 py-1 text-xs font-semibold" />
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <input id="sceneAnchorTimeWeather" type="text" value="${escapeHtml(anchor.timeWeather)}" placeholder="Horário/Clima (ex.: Noite chuvosa)" class="input-parchment w-full rounded px-2 py-1 text-[11px]" />
+                <input id="sceneAnchorPresent" type="text" value="${escapeHtml(anchor.present)}" placeholder="Presentes (ex.: Darian, Sargento Miller)" class="input-parchment w-full rounded px-2 py-1 text-[11px]" />
+              </div>
+              <textarea id="sceneAnchorFacts" rows="2" placeholder="Fatos imutáveis da cena (ex.: Mordent, não Baróvia; porta trancada por dentro; 2 perfurações sem sangue)..." class="input-parchment w-full rounded p-1.5 text-[11px] leading-snug">${escapeHtml(anchor.canonicalFacts)}</textarea>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <button type="button" onclick="clearSceneAnchor()" class="text-[10px] text-sepia-600 hover:text-crimson-700">🧹 Limpar</button>
+              <button type="button" onclick="saveSceneAnchorFromModal()" class="btn-tsrblue px-2.5 py-1 rounded text-[10.5px]">✓ Salvar Âncora</button>
+            </div>
+            ${hasBp ? `
+              <div class="pt-1.5 border-t border-sepia-300/80 flex items-center justify-between gap-2 text-[10px]">
+                <span class="text-moss-800 font-semibold">🏛 Dossiê Secreto do Arquiteto: Ativo 🔒</span>
+                <button type="button" onclick="openAdventureBlueprintSpoilerModal()" class="btn-bronze px-2 py-0.5 rounded text-[10px]" title="Ver/editar trama secreta (contém spoilers)">👁 Ver (Spoiler)</button>
+              </div>
+            ` : ''}
+          </div>
+
           <!-- Relógio de Exploração -->
           <div class="bg-parchment-50 border border-sepia-400 rounded p-2.5 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -11386,6 +11802,58 @@ ${sampleText}`
       ]
     }];
 
+    const GRIMOIRE_PDF_TOOL_DECLARATION = {
+      name: 'consultar_grimorio_pdf',
+      description: 'Agente Bibliotecário: busca sob demanda dentro dos módulos, aventuras e livros PDF/TXT carregados no Grimório Local. Use quando o jogador entrar em uma sala numerada, examinar um objeto/NPC específico ou precisar de detalhes exatos do módulo que não apareceram nos trechos já anexados ao contexto.',
+      parameters: {
+        type: 'OBJECT',
+        properties: {
+          consulta: {
+            type: 'STRING',
+            description: 'Termos exatos em inglês ou português da sala, NPC, armadilha, pista ou encontro a buscar no livro (ex: "Area 4 cellar trap", "Baron von Roelen", "Room 12 altar").'
+          },
+          capitulo_ou_sala: {
+            type: 'STRING',
+            description: 'Opcional: nome do capítulo, região ou número da sala/área para priorizar na busca (ex: "Chapter 2", "Area 7").'
+          }
+        },
+        required: ['consulta']
+      }
+    };
+
+    function getActiveDmTools() {
+      const decls = [];
+      if (state.compendiumConfig?.autoConsult) {
+        decls.push(...COMPENDIUM_TOOL_DECLARATION[0].functionDeclarations);
+      }
+      if (getActiveGrimoireDocs().length > 0) {
+        decls.push(GRIMOIRE_PDF_TOOL_DECLARATION);
+      }
+      return decls.length ? [{ functionDeclarations: decls }] : null;
+    }
+
+    function lookupGrimoirePdfForDM(consulta, capituloOuSala = '') {
+      const activeDocs = getActiveGrimoireDocs();
+      if (!activeDocs.length) {
+        return { fonte: 'Grimório Local', erro: 'Nenhum livro ou aventura ativo no Grimório.' };
+      }
+      const focus = String(capituloOuSala || state.currentChapter || getCurrentSceneAnchor().location || '').trim();
+      const chunks = retrieveRelevantGrimoireChunks(String(consulta || ''), focus, 6, 8500);
+      if (!chunks.length) {
+        return { fonte: 'Grimório Local', consulta, capitulo_ou_sala: focus, trechos: [], aviso: 'Nenhum trecho correspondente encontrado.' };
+      }
+      return {
+        fonte: 'Grimório PDF Local (Confidencial — narre em PT-BR sem revelar spoilers)',
+        consulta,
+        capitulo_ou_sala: focus,
+        trechos: chunks.map((ch, idx) => ({
+          indice: idx + 1,
+          livro: ch.source,
+          trecho: ch.text
+        }))
+      };
+    }
+
     function setCompendiumStatus(msg, isError = false) {
       const el = document.getElementById('compendiumStatus');
       if (!el) return;
@@ -15546,6 +16014,7 @@ ${sampleText}`
         ...payload,
         generationConfig: {
           ...DEFAULT_GENERATION_CONFIG,
+          temperature: getNarrativeTemperature(),
           ...(payload.generationConfig || {})
         },
         safetySettings: activeSafety
@@ -15873,6 +16342,11 @@ DIRETRIZES DE NARRAÇÃO, TOM E REGRAS:
    - Birthright: Cerilia (especialmente Anuire), fantasia feudal realista, intriga de cortes/baronatos, heranças divinas (Bloodlines) tratadas de forma narrativa e monstros únicos temíveis (Awnsheghlien), mantendo o equipamento medieval padrão.
    - Lankhmar: Nehwon, Espada & Feitiçaria urbana sombria e cínica (low-magic), becos enevoados, a Guilda dos Ladrões, taverna da Enguia Prateada, magia rara e perigosa.
    - Spelljammer: Espaço Selvagem (Wildspace), Pedra de Bral, esferas de cristal, navios espaciais movidos a lemes mágicos (Spelljamming Helms) e piratas espaciais (neogi, giff, ilithids, scro). Foque a ação na escala do personagem (portos, abordagens, exploração de naves/asteroides) usando combate naval apenas de forma narrativa.
+1B. CONTINUIDADE ESTRITA & ANTI-CLICHÊ (REGRA INEGOCIÁVEL):
+   - Respeite RIGOROSAMENTE a "ÂNCORA CANÔNICA DA CENA ATUAL", a "MEMÓRIA DA CAMPANHA", as "PISTAS ANOTADAS NO DOSSIÊ" e o "DOSSIÊ SECRETO / GRIMÓRIO".
+   - NUNCA misture regiões, domínios ou cidades famosas do cenário por associação automática (ex.: se a cena está em Mordent, JAMAIS cite "Baróvia" ou "noite baroviana"; em Cormyr, não puxe "Águas Profundas"; em Palanthas, não puxe "Solace"). Use APENAS o domínio/região onde os personagens realmente estão.
+   - NUNCA altere nomes próprios de NPCs, locais, divindades, pistas já descobertas, horário, clima, estado de portas/objetos ou quem está presente/ausente na cena sem um evento narrativo explícito.
+   - Trate todas as pistas salvas pelo jogador no Dossiê como fatos canônicos já conhecidos pelo personagem — jamais as contradiga.
 2. Fluxo Estrito de Jogo (REGRA CRÍTICA — NUNCA QUEBRE):
    - FASE A (Abertura / Cena Livre): Descreva o cenário, NPCs e ganchos em 2 a 3 parágrafos sensoriais e encerre perguntando o que o personagem faz. NESTA FASE (fora de combate), NÃO inclua tags de rolagem ([ATAQUE], [PROTECAO], [TESTE]) — aguarde primeiro o jogador declarar a ação. EXCEÇÃO: se a cena inicial já começar com emboscada ou inimigos hostis de armas em punho prontos para atacar, entre direto na FASE B e emita [COMBATE: Rodada 1 | Inimigos: Nome1 (CA X), Nome2 (CA Y)] no final da abertura.
    - FASE B (Combate Ativo — MENU AUTOMÁTICO + INICIATIVA AUTOMÁTICA):
@@ -15922,7 +16396,7 @@ DIRETRIZES DE NARRAÇÃO, TOM E REGRAS:
      [SECRETO: NomeDoPersonagem]
      Informação exclusiva que só este personagem percebeu...
      [/SECRETO]
-${state.compendiumConfig?.autoConsult ? `6. Compêndio de Monstros AD&D 2E (completecompendium.com — Sob Demanda): Você tem acesso à ferramenta consultar_monstro_compendio. Chame-a SOMENTE quando um monstro real entrar em cena, combate ou encontro aleatório e você precisar confirmar estatísticas oficiais (CA, THAC0, HD, MV, ataques, ataques especiais, defesas, RM, Moral, XP). Não chame para humanos genéricos nem para monstros já listados em BESTIÁRIO ATIVO NA CENA. Mantenha os números exatos atrás do escudo do Mestre — narre efeitos e ameaças de forma imersiva sem despejar o stat block bruto no chat.` : ''}
+${state.compendiumConfig?.autoConsult ? `6. Compêndio de Monstros AD&D 2E (completecompendium.com — Sob Demanda): Você tem acesso à ferramenta consultar_monstro_compendio. Chame-a SOMENTE quando um monstro real entrar em cena, combate ou encontro aleatório e você precisar confirmar estatísticas oficiais (CA, THAC0, HD, MV, ataques, ataques especiais, defesas, RM, Moral, XP). Não chame para humanos genéricos nem para monstros já listados em BESTIÁRIO ATIVO NA CENA. Mantenha os números exatos atrás do escudo do Mestre — narre efeitos e ameaças de forma imersiva sem despejar o stat block bruto no chat.` : ''}${activeDocs.length > 0 ? `\n6B. Agente Bibliotecário do Grimório PDF (Sob Demanda): Você tem acesso à ferramenta consultar_grimorio_pdf. Sempre que o personagem entrar em uma sala/área específica, interagir com um NPC/objeto do módulo ou precisar de um detalhe ausente nos trechos anexados abaixo, CHAME consultar_grimorio_pdf com o nome/número da sala ou NPC antes de improvisar.` : ''}
 
 7. XP, TESOUROS E RECOMPENSAS (AD&D 2E — DISTRIBUIÇÃO AUTOMÁTICA):
    - Sempre que um combate terminar (todos os inimigos derrotados, rendidos ou em fuga) ou quando o(s) aventureiro(s) superarem uma armadilha, enigma ou marco importante da aventura, distribua e narre EXPLICITAMENTE no final da cena:
@@ -15942,8 +16416,34 @@ ${isOnlineMode() ? `9. MESA MULTIPLAYER ONLINE (PLAY-BY-POST): Você está mestr
 
 ` : ''}${buildCharacterSummaryForDM()}
 ${state.activeSetting ? `\nCENÁRIO ATIVO DA CAMPANHA: ${state.activeSetting}` : ''}
-${state.currentChapter ? `\nCAPÍTULO / REGIÃO / MASMORRA ATUAL: ${state.currentChapter}` : ''}
+${state.currentChapter ? `\nCAPÍTULO / REGIÃO / MASMORRA ATUAL: ${state.currentChapter}` : ''}${(() => {
+  const anc = getCurrentSceneAnchor();
+  const parts = [];
+  if (anc.location) parts.push(`- Local Exato: ${anc.location}`);
+  if (anc.timeWeather) parts.push(`- Horário / Clima: ${anc.timeWeather}`);
+  if (anc.present) parts.push(`- Presentes na Cena: ${anc.present}`);
+  if (anc.canonicalFacts) parts.push(`- Fatos Imutáveis: ${anc.canonicalFacts}`);
+  return parts.length ? '\n\nÂNCORA CANÔNICA DA CENA ATUAL (PRIORIDADE MÁXIMA — NÃO CONTRADIZER):\n' + parts.join('\n') : '';
+})()}
 ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''}${(() => {
+  const cluesTxt = isOnlineMode()
+    ? getPartyPlayerEntries()
+        .map(([, p]) => {
+          const cl = String(p?.character?.clues || '').trim();
+          return cl ? `[${p.character.name}]: ${cl}` : '';
+        })
+        .filter(Boolean)
+        .join('\n')
+        .slice(0, 1200)
+    : String(state.character?.clues || '').trim().slice(0, 1200);
+  return cluesTxt ? `\n\nPISTAS, RUMORES & MISSÕES ANOTADAS NO DOSSIÊ (FATOS JÁ CONHECIDOS — NÃO CONTRADIZER):\n${cluesTxt}` : '';
+})()}${(() => {
+  const bp = getCurrentAdventureBlueprint();
+  return bp ? `\n\nDOSSIÊ SECRETO DA AVENTURA (ARQUITETO — CONFIDENCIAL; MANTENHA COERÊNCIA DE TRAMA, LOCAL, NPCS E PISTAS SEM DAR SPOILERS):\n${bp}` : '';
+})()}${(() => {
+  const beat = getCurrentDirectorBeat();
+  return beat ? `\n\nDIRETOR DE RITMO (BASTIDORES CONFIDENCIAIS — USE PARA MANTER A TRAMA VIVA SEM FORÇAR AÇÕES DO JOGADOR):\n${beat}` : '';
+})()}${(() => {
   const exp = getPartyExploreData();
   const lines = [];
   if (exp.marchingOrder.length) lines.push(`- Ordem de Marcha (Frente → Retaguarda): ${exp.marchingOrder.join(' → ')}`);
@@ -16022,8 +16522,10 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           .join(' ');
         const ctxLim = getContextLimits();
         const memorySnippet = (state.campaignMemory || '').slice(0, 600);
-        const searchQuery = `${userText} ${recentContext} ${memorySnippet}`;
-        const chunks = retrieveRelevantGrimoireChunks(searchQuery, state.currentChapter, ctxLim.maxChunks, ctxLim.maxChars);
+        const anchorLoc = getCurrentSceneAnchor().location || '';
+        const effectiveFocus = [state.currentChapter, anchorLoc].filter(Boolean).join(' ');
+        const searchQuery = `${userText} ${recentContext} ${anchorLoc} ${memorySnippet}`;
+        const chunks = retrieveRelevantGrimoireChunks(searchQuery, effectiveFocus, ctxLim.maxChunks, ctxLim.maxChars);
 
         const historyContents = buildGeminiHistoryContents(state.messages, ctxLim.maxMsgs);
         const lastHist = historyContents.length ? historyContents[historyContents.length - 1] : null;
@@ -16044,7 +16546,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         }
 
         const systemPrompt = buildSystemPrompt(chunks);
-        const useCompendiumTool = Boolean(state.compendiumConfig?.autoConsult);
+        const activeTools = getActiveDmTools();
+        const hasTools = Boolean(activeTools);
         const workingContents = [...historyContents];
         const compendiumConsults = [];
 
@@ -16055,7 +16558,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
             contents: contentsArr,
             systemInstruction: { parts: [{ text: systemPrompt }] }
           };
-          if (allowTools) reqPayload.tools = COMPENDIUM_TOOL_DECLARATION;
+          if (allowTools && activeTools) reqPayload.tools = activeTools;
           try {
             return await callGeminiDetailed(reqPayload);
           } catch (toolErr) {
@@ -16068,18 +16571,21 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           }
         };
 
-        let dmRes = await invokeDM(workingContents, useCompendiumTool);
+        let dmRes = await invokeDM(workingContents, hasTools);
         let toolRounds = 0;
 
         while (dmRes.functionCalls && dmRes.functionCalls.length > 0 && toolRounds < 2) {
           toolRounds++;
           const requestedNames = dmRes.functionCalls.flatMap(fc => Array.isArray(fc.args?.monstros) ? fc.args.monstros : []);
           const antiSpoiler = state.compendiumConfig?.antiSpoiler !== false;
+          const isPdfLookup = dmRes.functionCalls.some(fc => fc.name === 'consultar_grimorio_pdf');
 
           setKeeperTypingStatus(
-            antiSpoiler
-              ? '🐉 O Mestre consulta o Compêndio de Monstros atrás do escudo'
-              : `🐉 Consultando no Compêndio 2E: ${requestedNames.slice(0, 3).join(', ') || 'criatura'}`
+            isPdfLookup
+              ? '📚 O Mestre consulta o módulo no Grimório atrás do escudo'
+              : (antiSpoiler
+                  ? '🐉 O Mestre consulta o Compêndio de Monstros atrás do escudo'
+                  : `🐉 Consultando no Compêndio 2E: ${requestedNames.slice(0, 3).join(', ') || 'criatura'}`)
           );
 
           // Preserva exatamente o objeto content retornado (mantém thoughtSignature do Gemini 3!)
@@ -16115,6 +16621,15 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
                   response: spellRes
                 }
               });
+            } else if (fc.name === 'consultar_grimorio_pdf') {
+              setKeeperTypingStatus('📚 Agente Bibliotecário buscando detalhes exatos no módulo PDF...');
+              const pdfRes = lookupGrimoirePdfForDM(fc.args?.consulta || '', fc.args?.capitulo_ou_sala || '');
+              responseParts.push({
+                functionResponse: {
+                  name: fc.name,
+                  response: pdfRes
+                }
+              });
             } else {
               responseParts.push({
                 functionResponse: {
@@ -16126,8 +16641,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           }
 
           workingContents.push({ role: 'user', parts: responseParts });
-          setKeeperTypingStatus('✒ O Mestre prepara a narrativa com as estatísticas oficiais');
-          dmRes = await invokeDM(workingContents, toolRounds < 2 && useCompendiumTool);
+          setKeeperTypingStatus('✒ O Mestre prepara a narrativa com os dados oficiais');
+          dmRes = await invokeDM(workingContents, toolRounds < 2 && hasTools);
         }
 
         let fullReply = dmRes.text || '';
@@ -16264,30 +16779,14 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         showToast('Jogue alguns turnos antes de gerar o log de memória.');
         return;
       }
-      showToast('O Mestre está compilando a Memória da Campanha...');
+      showToast('📚 Agente Cronista compilando Estado Canônico e Memória...');
       try {
-        const transcript = state.messages
-          .filter(m => m.role === 'user' || m.role === 'model')
-          .slice(-30)
-          .map(m => `${m.role === 'user' ? 'Aventureiro' : 'Mestre'}: ${m.text}`)
-          .join('\n\n');
-
-        const payload = {
-          contents: [{
-            parts: [{
-              text: `Resuma de forma concisa em tópicos (máximo 12 linhas) os eventos, NPCs, locais explorados, combates, tesouros e pistas descobertas até agora nesta campanha de AD&D 2ª Edição.\n\nMEMÓRIA ANTERIOR:\n${state.campaignMemory || 'Nenhuma'}\n\nCRÔNICA RECENTE:\n${transcript}`
-            }]
-          }]
-        };
-        const summary = await callGeminiWithBackoff(payload);
-        state.campaignMemory = summary.trim();
-        document.getElementById('campaignMemory').value = state.campaignMemory;
-        if (isOnlineMode()) {
-          await getRoomRef('meta').update({ campaignMemory: state.campaignMemory, updatedAt: Date.now() });
+        const ok = await runCanonicalChroniclePass(30, false);
+        if (ok) {
+          showToast('✓ Estado Canônico e Memória da Campanha atualizados!');
         } else {
-          saveState();
+          showToast('Não foi possível consolidar a memória agora.', true);
         }
-        showToast('Memória da Campanha atualizada na aba Dossiê!');
       } catch (err) {
         showToast(`Erro ao resumir memória: ${err.message}`, true);
       }
@@ -16333,29 +16832,44 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
             <input id="modalAiCustomModel" type="text" value="${escapeHtml(customVal || '')}" placeholder="ex: gemini-3.5-flash-lite" class="input-parchment w-full rounded px-3 py-2 text-xs" />
           </div>
 
-          <div>
-            <label class="block text-[11px] font-bold text-sepia-800 uppercase mb-1">Economia vs. Imersão (Contexto)</label>
-            <select id="modalAiCtxProfile" class="input-parchment w-full rounded px-3 py-1.5 text-xs">
-              <option value="economy" ${aiConfig.contextProfile === 'economy' ? 'selected' : ''}>🌿 Enxuto — 8 msgs / 6 blocos PDF (economiza tokens)</option>
-              <option value="standard" ${(!aiConfig.contextProfile || aiConfig.contextProfile === 'standard') ? 'selected' : ''}>⚖ Padrão — 14 msgs / 14 blocos PDF</option>
-              <option value="immersion" ${aiConfig.contextProfile === 'immersion' ? 'selected' : ''}>📖 Imersão — 22 msgs / 18 blocos PDF</option>
-            </select>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-sepia-800 uppercase mb-1">Economia vs. Imersão</label>
+              <select id="modalAiCtxProfile" class="input-parchment w-full rounded px-2.5 py-1.5 text-xs">
+                <option value="economy" ${aiConfig.contextProfile === 'economy' ? 'selected' : ''}>🌿 Enxuto (8 msgs / 6 PDF)</option>
+                <option value="standard" ${(!aiConfig.contextProfile || aiConfig.contextProfile === 'standard') ? 'selected' : ''}>⚖ Padrão (14 msgs / 14 PDF)</option>
+                <option value="immersion" ${aiConfig.contextProfile === 'immersion' ? 'selected' : ''}>📖 Imersão (22 msgs / 18 PDF)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-sepia-800 uppercase mb-1">Consistência vs. Criatividade</label>
+              <select id="modalAiTemp" class="input-parchment w-full rounded px-2.5 py-1.5 text-xs">
+                <option value="0.60" ${getNarrativeTemperature() <= 0.65 ? 'selected' : ''}>🎯 Fiel (0.60) — Máx. continuidade</option>
+                <option value="0.72" ${(getNarrativeTemperature() > 0.65 && getNarrativeTemperature() < 0.80) ? 'selected' : ''}>⚖ Equilibrado (0.72) — Padrão</option>
+                <option value="0.85" ${getNarrativeTemperature() >= 0.80 ? 'selected' : ''}>✨ Criativo (0.85) — Mais improviso</option>
+              </select>
+            </div>
           </div>
 
           <div class="bg-parchment-50 border border-sepia-400 rounded p-2.5 space-y-1.5">
-            <div class="text-[10.5px] font-display font-bold text-crimson-800 uppercase">🤖 Agentes Auxiliares (Camada Gratuita)</div>
+            <div class="text-[10.5px] font-display font-bold text-crimson-800 uppercase">🤖 Agentes Auxiliares &amp; Continuidade</div>
+            <label class="flex items-start gap-2 cursor-pointer text-[11px] text-sepia-900">
+              <input id="modalAgentArchitect" type="checkbox" ${state.agentsConfig?.architectEnabled !== false ? 'checked' : ''} class="mt-0.5 accent-red-800" />
+              <span><strong>Agente Arquiteto (1x):</strong> cria um Dossiê Secreto (trama, NPCs, pistas e âncora geográfica) ao iniciar aventuras do zero.</span>
+            </label>
             <label class="flex items-start gap-2 cursor-pointer text-[11px] text-sepia-900">
               <input id="modalAgentScribe" type="checkbox" ${state.agentsConfig?.scribeEnabled !== false ? 'checked' : ''} class="mt-0.5 accent-red-800" />
-              <span><strong>Agente Escriba:</strong> lê a rodada e sugere ajustes de PV, XP, ouro e itens na ficha (você confirma com 1 clique).</span>
+              <span><strong>Agente Escriba + Guardião:</strong> sugere PV, XP, ouro e itens (1 clique) e atualiza o Local/Cena Atual silenciosamente.</span>
             </label>
             <label class="flex items-start gap-2 cursor-pointer text-[11px] text-sepia-900 pl-4">
               <input id="modalAgentScribeSmart" type="checkbox" ${state.agentsConfig?.scribeSmartSkip !== false ? 'checked' : ''} class="mt-0.5 accent-blue-800" />
-              <span><strong>Pular automaticamente</strong> em turnos só de diálogo (sem dano, XP ou saque narrado).</span>
+              <span><strong>Pular automaticamente</strong> em turnos só de diálogo sem mudanças de ficha ou local.</span>
             </label>
             <label class="flex items-start gap-2 cursor-pointer text-[11px] text-sepia-900">
               <input id="modalAgentChronicle" type="checkbox" ${state.agentsConfig?.chronicleEnabled !== false ? 'checked' : ''} class="mt-0.5 accent-red-800" />
-              <span><strong>Agente Cronista:</strong> atualiza automaticamente a Memória da Campanha a cada 6 rodadas.</span>
+              <span><strong>Agente Cronista + Diretor:</strong> consolida o Estado Canônico da Cena e o ritmo (3ª rodada, depois a cada 4).</span>
             </label>
+            <div class="text-[10px] text-tsrblue-800 pt-0.5">📚 <strong>Agente Bibliotecário PDF:</strong> ativo automaticamente quando há livros/aventuras carregados no Grimório.</div>
           </div>
 
           <div class="bg-tsrblue-100/60 border border-tsrblue-700/40 rounded p-2.5 space-y-1 text-[10.5px]">
@@ -16431,14 +16945,21 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       aiConfig.customModel = customModel;
       const ctxSel = document.getElementById('modalAiCtxProfile');
       if (ctxSel) aiConfig.contextProfile = ctxSel.value;
+      const tempSel = document.getElementById('modalAiTemp');
+      if (tempSel) {
+        const parsedT = parseFloat(tempSel.value);
+        if (!isNaN(parsedT)) aiConfig.narrativeTemp = parsedT;
+      }
       const scEl = document.getElementById('modalAgentScribe');
       const smEl = document.getElementById('modalAgentScribeSmart');
       const crEl = document.getElementById('modalAgentChronicle');
-      if (scEl || crEl || smEl) {
+      const arEl = document.getElementById('modalAgentArchitect');
+      if (scEl || crEl || smEl || arEl) {
         state.agentsConfig = {
           scribeEnabled: scEl ? scEl.checked : true,
           scribeSmartSkip: smEl ? smEl.checked : true,
-          chronicleEnabled: crEl ? crEl.checked : true
+          chronicleEnabled: crEl ? crEl.checked : true,
+          architectEnabled: arEl ? arEl.checked : true
         };
         updateMultiplayerHeaderUI();
         saveState();
@@ -17426,7 +17947,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         .replace(/\*(.+?)\*/g, '<em>$1</em>');
     }
 
-    function renderHandoutCardHtml(handout, cacheKey, isModalView = false) {
+    function renderHandoutCardHtml(handout, cacheKey, isModalView = false, searchQ = '') {
       const meta = HANDOUT_KINDS[handout.kind] || HANDOUT_KINDS.pergaminho;
       const saved = isHandoutSaved(handout);
       const saveBtnHtml = cacheKey
@@ -17438,15 +17959,18 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         ? `<button type="button" onclick="openHandoutFromCache('${cacheKey}')" class="handout-btn">🔍 Ampliar</button>`
         : '';
 
+      const titleHtml = searchQ ? highlightSearchMatches(escapeHtml(handout.title), searchQ) : escapeHtml(handout.title);
+      const bodyHtml = searchQ ? highlightSearchMatches(formatHandoutContentHtml(handout.content), searchQ) : formatHandoutContentHtml(handout.content);
+
       return `
         <div class="handout-card ${meta.cls} ${isModalView ? '' : 'my-2'}">
           <div class="handout-header">
             <div class="min-w-0">
               <span class="handout-badge">${meta.icon} ${escapeHtml(meta.label)}</span>
-              <div class="handout-title">${escapeHtml(handout.title)}</div>
+              <div class="handout-title">${titleHtml}</div>
             </div>
           </div>
-          <div class="handout-body">${formatHandoutContentHtml(handout.content)}</div>
+          <div class="handout-body">${bodyHtml}</div>
           ${(!isModalView && (saveBtnHtml || expandBtnHtml)) ? `
             <div class="handout-footer">
               ${expandBtnHtml}
@@ -17931,11 +18455,13 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       const prevHeight = container.scrollHeight;
       const prevTop = container.scrollTop;
       const searchQ = String(state.chronicleSearchQuery || '').trim();
+      const searchReTest = searchQ ? buildAccentInsensitiveRegex(searchQ, false) : null;
       const normQ = searchQ ? normalizeText(searchQ) : '';
       const countBadge = document.getElementById('chronicleSearchCount');
 
       if (!state.messages.length) {
-        if (countBadge) countBadge.textContent = '';
+        if (countBadge) countBadge.textContent = searchQ ? '0/0' : '';
+        updateChronicleSearchNavButtons(0);
         if (isHumanDmMode()) {
           const iAmDm = isActingAsHumanDm();
           container.innerHTML = `
@@ -18006,19 +18532,18 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
 
       let matchedCount = 0;
       const renderedItems = state.messages.map((msg, msgIdx) => {
-        if (normQ) {
-          const hay = normalizeText(
-            (msg.text || '') + ' ' + (msg.displayText || '') + ' ' + (msg.author || '') + ' ' + (msg.roll?.summaryText || '')
-          );
-          if (!hay.includes(normQ)) return '';
-          matchedCount++;
-        }
         if (msg.role === 'user') {
+          const authorTxt = msg.author || state.character.name || '';
+          const visibleTxt = msg.displayText || msg.text || '';
+          if (searchReTest) {
+            if (!searchReTest.test(visibleTxt) && !searchReTest.test(authorTxt)) return '';
+            matchedCount++;
+          }
           return `
             <div class="flex justify-end">
               <div class="max-w-[86%] bg-parchment-200 border border-sepia-500 rounded-lg rounded-tr-none px-4 py-2.5 text-sepia-900 shadow-sm">
-                <div class="text-[10px] font-display uppercase tracking-wider text-crimson-800 font-bold mb-1">${escapeHtml(msg.author || state.character.name)}</div>
-                <div class="whitespace-pre-wrap leading-relaxed narrative-text">${highlightSearchMatches(escapeHtml(msg.displayText || msg.text), searchQ)}</div>
+                <div class="text-[10px] font-display uppercase tracking-wider text-crimson-800 font-bold mb-1">${highlightSearchMatches(escapeHtml(authorTxt), searchQ)}</div>
+                <div class="whitespace-pre-wrap leading-relaxed narrative-text">${highlightSearchMatches(escapeHtml(visibleTxt), searchQ)}</div>
               </div>
             </div>
           `;
@@ -18028,17 +18553,34 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           const { cleanText, actions, handouts, secrets } = parseDMMessage(msg.text);
           const myCharNorm = normalizeText(state.character.name);
           const isHostUser = isCurrentUserHost();
-          const secretsHtml = (secrets || []).map(sec => {
+          const evaluatedSecrets = (secrets || []).map(sec => {
             const tNorm = normalizeText(sec.target);
             const canSee = !isOnlineMode() || isHostUser || tNorm === myCharNorm || myCharNorm.includes(tNorm) || tNorm.includes(myCharNorm);
+            return { sec, canSee };
+          });
+
+          if (searchReTest) {
+            const visibleModelParts = [cleanText || ''];
+            for (const { sec, canSee } of evaluatedSecrets) {
+              if (canSee) visibleModelParts.push(sec.target || '', sec.content || '');
+            }
+            for (const h of (handouts || [])) {
+              visibleModelParts.push(h.title || '', h.content || '');
+            }
+            if (!searchReTest.test(visibleModelParts.join('\n'))) return '';
+            matchedCount++;
+          }
+
+          const secretsHtml = evaluatedSecrets.map(({ sec, canSee }) => {
             if (canSee) {
+              const tNorm = normalizeText(sec.target);
               const hostOnlyNote = (isOnlineMode() && isHostUser && !(tNorm === myCharNorm || myCharNorm.includes(tNorm)))
                 ? ' <span class="opacity-75">[Visão do Anfitrião]</span>'
                 : '';
               return `
                 <div class="mt-2.5 rounded border border-tsrblue-700 bg-tsrblue-800 text-parchment-50 px-3 py-2.5 shadow-sm">
-                  <div class="text-[10px] font-mono uppercase tracking-wider text-tsrblue-200 font-bold mb-1">🤫 Sussurro Exclusivo — ${escapeHtml(sec.target)}${hostOnlyNote}</div>
-                  <div class="narrative-text text-parchment-50 text-sm leading-relaxed">${escapeHtml(sec.content).replace(/\n/g, '<br/>')}</div>
+                  <div class="text-[10px] font-mono uppercase tracking-wider text-tsrblue-200 font-bold mb-1">🤫 Sussurro Exclusivo — ${highlightSearchMatches(escapeHtml(sec.target), searchQ)}${hostOnlyNote}</div>
+                  <div class="narrative-text text-parchment-50 text-sm leading-relaxed">${highlightSearchMatches(escapeHtml(sec.content).replace(/\n/g, '<br/>'), searchQ)}</div>
                 </div>
               `;
             }
@@ -18047,7 +18589,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           const handoutsHtml = handouts.map((h, hIdx) => {
             const cacheKey = `m${msgIdx}_h${hIdx}`;
             renderedHandoutsCache[cacheKey] = h;
-            return renderHandoutCardHtml(h, cacheKey, false);
+            return renderHandoutCardHtml(h, cacheKey, false, searchQ);
           }).join('');
 
           const actionBtns = actions.map(act => {
@@ -18144,6 +18686,11 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
 
         if (msg.role === 'roll') {
           const r = msg.roll;
+          if (searchReTest) {
+            const rollHay = `${r?.label || ''}\n${r?.outcome || ''}\n${r?.summaryText || ''}`;
+            if (!searchReTest.test(rollHay)) return '';
+            matchedCount++;
+          }
           const boxCls = r.isSuccess ? 'bg-moss-100/80 border-moss-700/60 text-moss-800' : 'bg-crimson-100/80 border-crimson-700/60 text-crimson-900';
           const statusFooter = r.sentToKeeper
             ? `<div class="text-[10px] opacity-80 text-right font-semibold">✓ Enviado ao Mestre</div>`
@@ -18152,10 +18699,10 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
             <div class="flex justify-center font-mono">
               <div class="w-full max-w-md border rounded px-3.5 py-2 text-xs space-y-1 ${boxCls}">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="font-bold truncate">🎲 ${escapeHtml(r.label)}</span>
-                  <span class="font-display font-bold shrink-0">${escapeHtml(r.outcome)}</span>
+                  <span class="font-bold truncate">🎲 ${highlightSearchMatches(escapeHtml(r.label), searchQ)}</span>
+                  <span class="font-display font-bold shrink-0">${highlightSearchMatches(escapeHtml(r.outcome), searchQ)}</span>
                 </div>
-                <div class="text-[11px] opacity-90">${escapeHtml(r.summaryText)}</div>
+                <div class="text-[11px] opacity-90">${highlightSearchMatches(escapeHtml(r.summaryText), searchQ)}</div>
                 ${statusFooter}
               </div>
             </div>
@@ -18163,38 +18710,49 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         }
 
         if (msg.role === 'error') {
+          if (searchReTest) {
+            if (!searchReTest.test(msg.text || '')) return '';
+            matchedCount++;
+          }
           return `
             <div class="flex justify-center font-mono">
               <div class="max-w-lg w-full bg-crimson-100 border border-crimson-700 text-crimson-900 rounded px-4 py-3 text-xs space-y-2.5 text-center shadow-sm">
-                <div class="font-semibold">⚠️ ${escapeHtml(msg.text)}</div>
+                <div class="font-semibold">⚠️ ${highlightSearchMatches(escapeHtml(msg.text), searchQ)}</div>
                 ${msg.showConfigBtn ? `<div><button onclick="openAiConfigModal()" class="btn-crimson text-xs px-3.5 py-1.5 rounded">🔑 Configurar Chave da IA</button></div>` : ''}
               </div>
             </div>
           `;
         }
 
+        if (searchReTest) {
+          if (!searchReTest.test(msg.text || '')) return '';
+          matchedCount++;
+        }
         return `
           <div class="flex justify-center font-mono">
             <div class="max-w-lg text-center text-xs px-3.5 py-2 rounded border whitespace-pre-line ${msg.isWarning ? 'bg-crimson-100 border-crimson-700/60 text-crimson-900' : 'bg-parchment-200 border-sepia-400 text-sepia-900'}">
-              ${escapeHtml(msg.text)}
+              ${highlightSearchMatches(escapeHtml(msg.text), searchQ)}
             </div>
           </div>
         `;
       }).join('');
 
-      if (countBadge) {
-        countBadge.textContent = normQ ? `${matchedCount}/${state.messages.length}` : '';
-      }
-      if (normQ && matchedCount === 0) {
-        container.innerHTML = `<div class="text-center text-xs font-mono text-sepia-600 py-8">Nenhum registro encontrado para "<strong>${escapeHtml(searchQ)}</strong>".</div>`;
+      if (searchQ && matchedCount === 0) {
+        container.innerHTML = `<div class="text-center text-xs font-mono text-sepia-600 py-8">Nenhum registro encontrado na Crônica para "<strong>${escapeHtml(searchQ)}</strong>".</div>`;
       } else {
         container.innerHTML = loadOlderBtnHtml + renderedItems;
       }
 
-      if (preserveScroll || normQ) {
-        container.scrollTop = normQ ? 0 : Math.max(0, container.scrollHeight - prevHeight + prevTop);
+      if (searchQ) {
+        syncChronicleSearchHits(true);
       } else {
-        container.scrollTop = container.scrollHeight;
+        if (countBadge) countBadge.textContent = '';
+        updateChronicleSearchNavButtons(0);
+        if (preserveScroll) {
+          container.scrollTop = Math.max(0, container.scrollHeight - prevHeight + prevTop);
+        } else {
+          container.scrollTop = container.scrollHeight;
+        }
       }
       updateScrollBottomBtn();
     }
@@ -19052,7 +19610,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       );
     }
 
-    function startAdventure(mode) {
+    async function startAdventure(mode) {
       const styleChoice = document.getElementById('adventureOpeningStyle')?.value || 'random';
       const maturityChoice = document.getElementById('adventureMaturity')?.value || state.campaignMaturity || 'padrao';
       const customHook = (document.getElementById('adventureCustomHook')?.value || '').trim();
@@ -19062,8 +19620,11 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       }
       closeModal();
 
-      // Zera estado de combate e efeitos de aventuras anteriores (evita monstros antigos fantasma)
+      // Zera estado de combate, efeitos, dossiê secreto e âncora de aventuras anteriores
       combatUiSubmenu = {};
+      await persistAdventureBlueprint('');
+      await persistDirectorBeat('');
+      await persistSceneAnchor(createEmptySceneAnchor());
       if (isOnlineMode()) {
         mpState.combatTracker = createEmptyCombatTracker();
         mpState.activeEffects = [];
@@ -19072,6 +19633,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       } else {
         state.combatTracker = createEmptyCombatTracker();
         state.activeEffects = [];
+        state.lastSoloChronicleCount = 0;
         renderActiveEffectsBar();
       }
 
@@ -19092,6 +19654,9 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       saveState();
 
       if (mode === 'grimoire') {
+        if (state.currentChapter) {
+          await persistSceneAnchor({ ...createEmptySceneAnchor(), location: state.currentChapter });
+        }
         const customPart = customHook ? `\nGancho adicional pedido pelo jogador: ${customHook}.` : '';
         const grimoirePrompt = `Inicie a sessão seguindo fielmente o módulo carregado no Grimório${state.currentChapter ? ` (começando em: ${state.currentChapter})` : ''}.${customPart}\nApresente a cena inicial de forma evocativa e sensorial; inclua [HANDOUT] apenas se o próprio módulo exigir um documento logo na abertura. Encerre perguntando o que ${c.name} faz.`;
         const displayMsg = `📚 Iniciar aventura pelo módulo do Grimório${state.currentChapter ? ` (${state.currentChapter})` : ''}${customHook ? `\nGancho: ${customHook}` : ''}`;
@@ -19106,6 +19671,32 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
 
       const settingLabel = settingNames[mode] || 'Greyhawk (Oerth)';
       const seed = buildRandomizedOpeningSeed(mode, styleChoice, customHook);
+      const partyDesc = isOnlineMode()
+        ? (getPartyPlayerEntries().map(([, p]) => `${p.character.name} (${p.character.race} ${getCharacterClassDisplay(p.character)})`).join(', ') || `${c.name} (${c.race} ${getCharacterClassDisplay(c)})`)
+        : `${c.name} (${c.race} ${getCharacterClassDisplay(c)})`;
+
+      // Pré-preenche a Âncora Canônica da Cena com a semente sorteada antes mesmo do 1º turno
+      await persistSceneAnchor({
+        location: seed.customHook ? settingLabel : seed.location,
+        timeWeather: seed.weather || '',
+        present: isOnlineMode()
+          ? (getPartyPlayerEntries().map(([, p]) => p?.character?.name).filter(Boolean).join(', ') || c.name)
+          : c.name,
+        canonicalFacts: seed.customHook ? `Premissa: ${seed.customHook.slice(0, 140)}` : ''
+      });
+
+      // Agente Arquiteto de Campanha (1 chamada única, confidencial, sem spoilers)
+      if (state.agentsConfig?.architectEnabled !== false && getActiveApiKey()) {
+        const typingEl = document.getElementById('keeperTyping');
+        const sendBtn = document.getElementById('btnSendMessage');
+        typingEl?.classList.remove('hidden');
+        if (sendBtn) sendBtn.disabled = true;
+        setKeeperTypingStatus('🏛 Agente Arquiteto estruturando o dossiê secreto da aventura...');
+        const bp = await generateAdventureBlueprint(mode, settingLabel, seed, partyDesc);
+        if (bp) showToast('🏛 Dossiê Secreto criado pelo Arquiteto (protegido contra spoilers)!');
+        setKeeperTypingStatus('✒ O Mestre consulta os tomos e prepara a cena');
+        if (sendBtn) sendBtn.disabled = false;
+      }
 
       const promptParts = [
         `Inicie uma nova aventura solo de AD&D 2ª Edição no cenário de ${settingLabel} para ${c.name} (${c.race} ${getCharacterClassDisplay(c)}, gênero: ${getCharacterGenderLabel(c)} — ${getCharacterPronounGuidance(c)}, ${c.age || 24} anos, tendência ${c.alignment}).`
@@ -19448,33 +20039,125 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
     }
 
     // ---- Busca Local na Crônica ----
+    let chronicleSearchActiveIdx = 0;
+
+    function buildAccentInsensitiveRegex(rawQuery, globalFlag = true) {
+      const clean = String(rawQuery || '').trim();
+      if (!clean) return null;
+      const norm = clean.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const charMap = {
+        a: '[aáàâãäAÁÀÂÃÄ]',
+        e: '[eéèêëEÉÈÊË]',
+        i: '[iíìîïIÍÌÎÏ]',
+        o: '[oóòôõöOÓÒÔÕÖ]',
+        u: '[uúùûüUÚÙÛÜ]',
+        c: '[cçCÇ]',
+        n: '[nñNÑ]'
+      };
+      let pattern = '';
+      for (const ch of norm) {
+        if (charMap[ch]) pattern += charMap[ch];
+        else if (/\s/.test(ch)) pattern += '\\s+';
+        else pattern += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+      if (!pattern) return null;
+      return new RegExp(`(${pattern})`, globalFlag ? 'gi' : 'i');
+    }
+
+    function updateChronicleSearchNavButtons(totalHits) {
+      const prevBtn = document.getElementById('btnChronicleSearchPrev');
+      const nextBtn = document.getElementById('btnChronicleSearchNext');
+      const disabled = !totalHits || totalHits <= 0;
+      if (prevBtn) prevBtn.disabled = disabled;
+      if (nextBtn) nextBtn.disabled = disabled;
+    }
+
+    function syncChronicleSearchHits(scrollToActive = false) {
+      const container = document.getElementById('chatContainer');
+      const countBadge = document.getElementById('chronicleSearchCount');
+      const searchQ = String(state.chronicleSearchQuery || '').trim();
+      if (!container || !searchQ) {
+        if (countBadge) countBadge.textContent = '';
+        updateChronicleSearchNavButtons(0);
+        return;
+      }
+
+      const hits = Array.from(container.querySelectorAll('mark.chronicle-hit'));
+      const total = hits.length;
+      updateChronicleSearchNavButtons(total);
+
+      if (!total) {
+        chronicleSearchActiveIdx = 0;
+        if (countBadge) countBadge.textContent = '0/0';
+        return;
+      }
+
+      if (chronicleSearchActiveIdx < 0) chronicleSearchActiveIdx = total - 1;
+      if (chronicleSearchActiveIdx >= total) chronicleSearchActiveIdx = 0;
+
+      hits.forEach((el, idx) => {
+        el.classList.toggle('chronicle-hit-active', idx === chronicleSearchActiveIdx);
+      });
+
+      if (countBadge) {
+        countBadge.textContent = `${chronicleSearchActiveIdx + 1}/${total}`;
+      }
+
+      if (scrollToActive && hits[chronicleSearchActiveIdx]) {
+        try {
+          hits[chronicleSearchActiveIdx].scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        } catch {
+          hits[chronicleSearchActiveIdx].scrollIntoView();
+        }
+      }
+    }
+
+    function navigateChronicleSearch(delta) {
+      const container = document.getElementById('chatContainer');
+      if (!container || !String(state.chronicleSearchQuery || '').trim()) return;
+      const hits = container.querySelectorAll('mark.chronicle-hit');
+      if (!hits.length) return;
+      chronicleSearchActiveIdx = (chronicleSearchActiveIdx + delta + hits.length) % hits.length;
+      syncChronicleSearchHits(true);
+    }
+
     function toggleChronicleSearchBar() {
       const bar = document.getElementById('chronicleSearchBar');
       const inp = document.getElementById('chronicleSearchInput');
       if (!bar) return;
       const hidden = bar.classList.toggle('hidden');
-      if (!hidden && inp) {
-        inp.focus();
-      } else if (hidden) {
+      if (!hidden) {
+        if (isOnlineMode() && mpState.activeSubTab === 'ooc') {
+          switchTableSubTab('chronicle');
+        }
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
+      } else {
         clearChronicleSearch();
       }
     }
 
     function clearChronicleSearch() {
       state.chronicleSearchQuery = '';
+      chronicleSearchActiveIdx = 0;
       const inp = document.getElementById('chronicleSearchInput');
       if (inp) inp.value = '';
       const cnt = document.getElementById('chronicleSearchCount');
       if (cnt) cnt.textContent = '';
+      updateChronicleSearchNavButtons(0);
       document.getElementById('chronicleSearchBar')?.classList.add('hidden');
       renderChat(false);
     }
 
     function highlightSearchMatches(htmlStr, query) {
-      if (!query || !query.trim()) return htmlStr;
-      const escQ = escapeHtml(query.trim()).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const re = new RegExp(`(${escQ})`, 'gi');
-      return htmlStr.replace(/(<[^>]+>)|([^<]+)/g, (m, tag, txt) => tag ? tag : txt.replace(re, '<mark class="chronicle-hit">$1</mark>'));
+      if (!query || !query.trim() || !htmlStr) return htmlStr;
+      const re = buildAccentInsensitiveRegex(query, true);
+      if (!re) return htmlStr;
+      return htmlStr.replace(/(<[^>]+>|&[a-zA-Z0-9#]+;)|([^<&]+)/g, (m, token, txt) =>
+        token ? token : txt.replace(re, '<mark class="chronicle-hit">$1</mark>')
+      );
     }
 
     // ---- Exportar / Importar Ficha Individual (.json) & Ficha Imprimível (AD&D 2E) ----
@@ -19744,6 +20427,9 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         activeSetting: state.activeSetting,
         campaignMaturity: state.campaignMaturity || 'padrao',
         agentsConfig: state.agentsConfig,
+        sceneAnchor: state.sceneAnchor || createEmptySceneAnchor(),
+        adventureBlueprint: state.adventureBlueprint || '',
+        directorBeat: state.directorBeat || '',
         activeEffects: state.activeEffects || [],
         combatTracker: state.combatTracker || { active: false, round: 0, enemies: [] },
         lastSoloChronicleCount: state.lastSoloChronicleCount || 0,
@@ -19809,7 +20495,10 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
               campaignMemory: state.campaignMemory,
               currentChapter: state.currentChapter,
               activeSetting: state.activeSetting,
-              campaignMaturity: state.campaignMaturity || 'padrao'
+              campaignMaturity: state.campaignMaturity || 'padrao',
+              sceneAnchor: state.sceneAnchor || createEmptySceneAnchor(),
+              adventureBlueprint: state.adventureBlueprint || '',
+              directorBeat: state.directorBeat || ''
             };
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           character: state.character,
@@ -19823,6 +20512,9 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           activeSetting: soloData.activeSetting,
           campaignMaturity: soloData.campaignMaturity || state.campaignMaturity || 'padrao',
           agentsConfig: state.agentsConfig,
+          sceneAnchor: soloData.sceneAnchor || createEmptySceneAnchor(),
+          adventureBlueprint: soloData.adventureBlueprint || '',
+          directorBeat: soloData.directorBeat || '', 
           activeEffects: isOnlineMode() && mpState.soloSnapshot ? (mpState.soloSnapshot.activeEffects || []) : (state.activeEffects || []),
           combatTracker: isOnlineMode() && mpState.soloSnapshot ? (mpState.soloSnapshot.combatTracker || { active: false, round: 0, enemies: [] }) : (state.combatTracker || { active: false, round: 0, enemies: [] }),
           lastSoloChronicleCount: state.lastSoloChronicleCount || 0,
@@ -19859,8 +20551,13 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         if (typeof parsed.activeSetting === 'string') state.activeSetting = parsed.activeSetting;
         if (typeof parsed.campaignMaturity === 'string' && CAMPAIGN_MATURITY_PROFILES[parsed.campaignMaturity]) state.campaignMaturity = parsed.campaignMaturity;
         if (parsed.agentsConfig && typeof parsed.agentsConfig === 'object') {
-          state.agentsConfig = { scribeEnabled: true, chronicleEnabled: true, ...parsed.agentsConfig };
+          state.agentsConfig = { scribeEnabled: true, scribeSmartSkip: true, chronicleEnabled: true, architectEnabled: true, ...parsed.agentsConfig };
         }
+        if (parsed.sceneAnchor && typeof parsed.sceneAnchor === 'object') {
+          state.sceneAnchor = { ...createEmptySceneAnchor(), ...parsed.sceneAnchor };
+        }
+        if (typeof parsed.adventureBlueprint === 'string') state.adventureBlueprint = parsed.adventureBlueprint;
+        if (typeof parsed.directorBeat === 'string') state.directorBeat = parsed.directorBeat;
         if (Array.isArray(parsed.activeEffects)) state.activeEffects = parsed.activeEffects;
         if (parsed.combatTracker && typeof parsed.combatTracker === 'object') state.combatTracker = parsed.combatTracker;
         if (typeof parsed.lastSoloChronicleCount === 'number') state.lastSoloChronicleCount = parsed.lastSoloChronicleCount;
@@ -21158,9 +21855,20 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       });
 
       document.getElementById('btnExportJson').addEventListener('click', exportCampaignJson);
-      document.getElementById('chronicleSearchInput')?.addEventListener('input', e => {
+      const searchInpEl = document.getElementById('chronicleSearchInput');
+      searchInpEl?.addEventListener('input', e => {
         state.chronicleSearchQuery = e.target.value;
+        chronicleSearchActiveIdx = 0;
         renderChat(true);
+      });
+      searchInpEl?.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          navigateChronicleSearch(e.shiftKey ? -1 : 1);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          clearChronicleSearch();
+        }
       });
       window.addEventListener('online', updateConnectionBannerUI);
       window.addEventListener('offline', updateConnectionBannerUI);
@@ -21188,8 +21896,13 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           if (typeof parsed.activeSetting === 'string') state.activeSetting = parsed.activeSetting;
           if (typeof parsed.campaignMaturity === 'string' && CAMPAIGN_MATURITY_PROFILES[parsed.campaignMaturity]) state.campaignMaturity = parsed.campaignMaturity;
           if (parsed.agentsConfig && typeof parsed.agentsConfig === 'object') {
-            state.agentsConfig = { scribeEnabled: true, scribeSmartSkip: true, chronicleEnabled: true, ...parsed.agentsConfig };
+            state.agentsConfig = { scribeEnabled: true, scribeSmartSkip: true, chronicleEnabled: true, architectEnabled: true, ...parsed.agentsConfig };
           }
+          if (parsed.sceneAnchor && typeof parsed.sceneAnchor === 'object') {
+            state.sceneAnchor = { ...createEmptySceneAnchor(), ...parsed.sceneAnchor };
+          }
+          if (typeof parsed.adventureBlueprint === 'string') state.adventureBlueprint = parsed.adventureBlueprint;
+          if (typeof parsed.directorBeat === 'string') state.directorBeat = parsed.directorBeat;
           if (Array.isArray(parsed.activeEffects)) state.activeEffects = parsed.activeEffects;
           if (parsed.combatTracker && typeof parsed.combatTracker === 'object') state.combatTracker = parsed.combatTracker;
           if (typeof parsed.lastSoloChronicleCount === 'number') state.lastSoloChronicleCount = parsed.lastSoloChronicleCount;
@@ -21222,13 +21935,19 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         mpState.messagesHasMore = false;
         await getRoomRef('activeEffects').remove();
         await getRoomRef('combatTracker').remove();
-        await getRoomRef('meta').update({ round: 1, dmLock: null, lastChronicleRound: 0, updatedAt: Date.now() });
+        await getRoomRef('meta').update({ round: 1, dmLock: null, lastChronicleRound: 0, sceneAnchor: createEmptySceneAnchor(), adventureBlueprint: '', directorBeat: '', updatedAt: Date.now() });
+        state.sceneAnchor = createEmptySceneAnchor();
+        state.adventureBlueprint = '';
+        state.directorBeat = '';
         showToast('Crônica da sala online limpa.');
       } else {
         state.messages = [];
         state.activeEffects = [];
         state.combatTracker = { active: false, round: 0, enemies: [] };
         state.lastSoloChronicleCount = 0;
+        state.sceneAnchor = createEmptySceneAnchor();
+        state.adventureBlueprint = '';
+        state.directorBeat = '';
         saveState();
         renderActiveEffectsBar();
         renderChat();

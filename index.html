@@ -1137,6 +1137,28 @@
 
             <div>
               <div class="flex items-center justify-between mb-1.5">
+                <div class="flex items-center gap-1.5">
+                  <h3 class="text-[11px] font-display font-bold text-crimson-800 uppercase tracking-wider">🎭 Elenco (NPCs &amp; Facções)</h3>
+                  <span id="npcsCountBadge" class="text-[9.5px] font-mono text-crimson-800 bg-parchment-50 border border-sepia-400 px-1.5 py-0.5 rounded">0</span>
+                </div>
+                <button type="button" onclick="openCampaignNpcModal(-1)" class="text-[10.5px] font-mono text-crimson-700 hover:underline font-semibold">+ Novo</button>
+              </div>
+              <div id="campaignNpcsList" class="space-y-1.5"></div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <div class="flex items-center gap-1.5">
+                  <h3 class="text-[11px] font-display font-bold text-crimson-800 uppercase tracking-wider">⏳ Relógios de Ameaça</h3>
+                  <span id="clocksCountBadge" class="text-[9.5px] font-mono text-crimson-800 bg-parchment-50 border border-sepia-400 px-1.5 py-0.5 rounded">0</span>
+                </div>
+                <button type="button" onclick="openThreatClockModal(-1)" class="text-[10.5px] font-mono text-crimson-700 hover:underline font-semibold">+ Nova Frente</button>
+              </div>
+              <div id="threatClocksList" class="space-y-1.5"></div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
                 <h3 class="text-[11px] font-display font-bold text-crimson-800 uppercase tracking-wider">🤝 Aliados, Seguidores &amp; Animais</h3>
                 <button type="button" onclick="openHenchmanModal(-1)" class="text-[10.5px] font-mono text-crimson-700 hover:underline font-semibold">+ Novo Aliado</button>
               </div>
@@ -1399,9 +1421,14 @@
             <button onclick="rollSurpriseCheck()" class="btn-bronze py-1.5 rounded text-[11px]" title="1d10 Você vs 1d10 Inimigos (1-3 surpreendido)">😲 Surpresa (d10)</button>
             <button onclick="openTwoWeaponModal(-1)" class="btn-crimson py-1.5 rounded text-[11px]" title="Ataque com Duas Armas AD&D 2E (0/0 para Ranger em armadura leve; -2/-4 com ajuste de DES para demais)">⚔⚔ Duas Armas</button>
           </div>
-          <button type="button" onclick="openOfflineGeneratorsModal()" class="w-full btn-bronze py-1.5 rounded text-[11px] font-bold" title="Tabelas offline de AD&D 2E (Encontro Errante, Clima, NPC, Taverna e Tesouro) — zero API">
-            🧭 Geradores Rápidos Offline (2E)
-          </button>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" onclick="openOfflineGeneratorsModal()" class="btn-bronze py-1.5 rounded text-[11px] font-bold" title="Tabelas offline de AD&D 2E (Encontro Errante, Clima, NPC, Taverna e Tesouro) — zero API">
+              🧭 Geradores 2E
+            </button>
+            <button type="button" onclick="openSoloOracleModal()" class="btn-tsrblue py-1.5 rounded text-[11px] font-bold" title="Oráculo Solo Clássico (Sim/Não + Fator de Caos + Eventos/Reviravoltas — 100% offline)">
+              🔮 Oráculo Solo
+            </button>
+          </div>
         </div>
 
         <!-- Dado Livre -->
@@ -1444,6 +1471,15 @@
         <div class="font-mono">
           <label class="block text-[10px] text-sepia-700 uppercase mb-1">Foco Opcional (Capítulo/Região/Masmorra)</label>
           <input id="currentChapterInput" type="text" placeholder="Deixe vazio ou digite uma região/capítulo..." class="input-parchment w-full rounded px-2.5 py-1.5 text-xs" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 font-mono">
+          <button type="button" id="btnToggleStrictModule" onclick="toggleStrictModuleMode()" class="text-[10px] font-bold px-2 py-1.5 rounded border transition text-center bg-parchment-200 border-sepia-400 text-sepia-700" title="Impede o Mestre IA de inventar salas, caminhos ou NPCs importantes fora do PDF ativo e força consulta via Bibliotecário">
+            🔒 Estrito: OFF
+          </button>
+          <button type="button" id="btnOpenModuleState" onclick="openModuleStateModal()" class="btn-bronze text-[10px] font-bold px-2 py-1.5 rounded text-center truncate" title="Alterações já ocorridas na masmorra/módulo (salas limpas, armadilhas desarmadas, baús saqueados)">
+            📋 Estado Módulo
+          </button>
         </div>
 
         <div id="grimoireStorageNotice" class="hidden text-[11px] font-mono text-amber-900 bg-amber-100 rounded p-2 border border-amber-600/50 leading-snug"></div>
@@ -1919,7 +1955,8 @@
       autoSendRolls: true,
       autoRollEnemyAttacks: true,
       toolsCollapsed: false,
-      nwpCollapsed: false
+      nwpCollapsed: false,
+      quickActionChips: true
     };
 
     function loadUiPrefs() {
@@ -1935,7 +1972,8 @@
             autoSendRolls: p.autoSendRolls !== false,
             autoRollEnemyAttacks: p.autoRollEnemyAttacks !== false,
             toolsCollapsed: Boolean(p.toolsCollapsed),
-            nwpCollapsed: Boolean(p.nwpCollapsed)
+            nwpCollapsed: Boolean(p.nwpCollapsed),
+            quickActionChips: p.quickActionChips !== false
           };
         }
       } catch {}
@@ -2142,6 +2180,10 @@
               <input type="checkbox" ${uiPrefs.autoRollEnemyAttacks !== false ? 'checked' : ''} onchange="uiPrefs.autoRollEnemyAttacks=this.checked;saveUiPrefs();renderChat(true);" class="accent-red-800" />
               <span>🎯 Rolar ataques dos inimigos no app (THAC0 vs CA + dano exato)</span>
             </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" ${uiPrefs.quickActionChips !== false ? 'checked' : ''} onchange="uiPrefs.quickActionChips=this.checked;saveUiPrefs();renderQuickMacrosBar();renderChat(true);" class="accent-red-800" />
+              <span>💡 Sugestões rápidas de ação (2–3 botões tocáveis no fim da cena)</span>
+            </label>
           </div>
         </div>
       `;
@@ -2175,6 +2217,11 @@
       adventureBlueprint: '',
       directorBeat: '',
       campaignDirectives: '',
+      strictModuleMode: false,
+      moduleChanges: '',
+      campaignNpcs: [],
+      threatClocks: [],
+      oracleChaos: 5,
       activeEffects: [],
       combatTracker: { active: false, round: 0, enemies: [] },
       lastSoloChronicleCount: 0,
@@ -3000,6 +3047,11 @@
             adventureBlueprint: state.adventureBlueprint || '',
             directorBeat: state.directorBeat || '',
             campaignDirectives: state.campaignDirectives || '',
+            strictModuleMode: Boolean(state.strictModuleMode),
+            moduleChanges: state.moduleChanges || '',
+            campaignNpcs: state.campaignNpcs || [],
+            threatClocks: state.threatClocks || [],
+            oracleChaos: state.oracleChaos || 5,
             activeEffects: state.activeEffects || [],
             combatTracker: state.combatTracker || { active: false, round: 0, enemies: [] }
           });
@@ -3028,6 +3080,11 @@
             adventureBlueprint: options.importCurrent ? (state.adventureBlueprint || '') : '',
             directorBeat: options.importCurrent ? (state.directorBeat || '') : '',
             campaignDirectives: options.importCurrent ? (state.campaignDirectives || '') : '',
+            strictModuleMode: Boolean(state.strictModuleMode),
+            moduleChanges: options.importCurrent ? (state.moduleChanges || '') : '',
+            campaignNpcs: options.importCurrent ? (state.campaignNpcs || []) : [],
+            threatClocks: options.importCurrent ? (state.threatClocks || []) : [],
+            oracleChaos: state.oracleChaos || 5,
             partyManaged: true,
             partyMembers: isHumanInit ? null : { [mpState.playerId]: true },
             round: 1,
@@ -3126,6 +3183,24 @@
           if (typeof mpState.meta.campaignDirectives === 'string') {
             state.campaignDirectives = mpState.meta.campaignDirectives;
           }
+          if (typeof mpState.meta.strictModuleMode === 'boolean') {
+            state.strictModuleMode = mpState.meta.strictModuleMode;
+          }
+          if (typeof mpState.meta.moduleChanges === 'string') {
+            state.moduleChanges = mpState.meta.moduleChanges;
+          }
+          if (mpState.meta.campaignNpcs !== undefined) {
+            state.campaignNpcs = normalizeArrayFromFirebase(mpState.meta.campaignNpcs);
+          }
+          if (mpState.meta.threatClocks !== undefined) {
+            state.threatClocks = normalizeArrayFromFirebase(mpState.meta.threatClocks);
+          }
+          if (typeof mpState.meta.oracleChaos === 'number') {
+            state.oracleChaos = Math.max(1, Math.min(9, mpState.meta.oracleChaos));
+          }
+          updateGrimoireControlsUI();
+          renderCampaignNpcsList();
+          renderThreatClocksList();
           updateMultiplayerHeaderUI();
           renderPartyBar();
           renderMpQueuePanel();
@@ -3509,6 +3584,11 @@
         state.adventureBlueprint = mpState.soloSnapshot.adventureBlueprint || '';
         state.directorBeat = mpState.soloSnapshot.directorBeat || '';
         state.campaignDirectives = mpState.soloSnapshot.campaignDirectives || '';
+        state.strictModuleMode = Boolean(mpState.soloSnapshot.strictModuleMode);
+        state.moduleChanges = mpState.soloSnapshot.moduleChanges || '';
+        state.campaignNpcs = Array.isArray(mpState.soloSnapshot.campaignNpcs) ? mpState.soloSnapshot.campaignNpcs : [];
+        state.threatClocks = Array.isArray(mpState.soloSnapshot.threatClocks) ? mpState.soloSnapshot.threatClocks : [];
+        state.oracleChaos = parseInt(mpState.soloSnapshot.oracleChaos, 10) || 5;
         state.activeEffects = mpState.soloSnapshot.activeEffects || [];
         state.combatTracker = mpState.soloSnapshot.combatTracker || { active: false, round: 0, enemies: [] };
         mpState.soloSnapshot = null;
@@ -3869,7 +3949,7 @@
       return await getRoomRef('messages').push(sanitizeForFirebase(entry));
     }
 
-    async function executeGeminiForRoom(userPromptText, userDisplayText, clearPendingAfter = false) {
+    async function executeGeminiForRoom(userPromptText, userDisplayText, clearPendingAfter = false, extraOpts = {}) {
       if (!getActiveApiKey()) {
         showToast('Configure sua chave gratuita da API Gemini em 🔑 API IA para acionar o Mestre.', true);
         openAiConfigModal();
@@ -3913,6 +3993,10 @@
         }));
         if (!historyContents.length || historyContents[historyContents.length - 1].parts[0].text !== userPromptText) {
           historyContents.push({ role: 'user', parts: [{ text: userPromptText }] });
+        }
+        const roomCorrectionBlock = buildEphemeralCorrectionBlock(extraOpts?.correctionNote);
+        if (roomCorrectionBlock && historyContents.length && historyContents[historyContents.length - 1].role === 'user') {
+          historyContents[historyContents.length - 1].parts[0].text += roomCorrectionBlock;
         }
 
         const recentContext = recentMsgs.slice(-6).map(m => m.text).join(' ');
@@ -5273,6 +5357,703 @@
       }
     }
 
+    function getCurrentStrictModuleMode() {
+      if (isOnlineMode() && typeof mpState.meta?.strictModuleMode === 'boolean') {
+        return mpState.meta.strictModuleMode;
+      }
+      return Boolean(state.strictModuleMode);
+    }
+
+    async function persistStrictModuleMode(flag) {
+      const val = Boolean(flag);
+      state.strictModuleMode = val;
+      if (isOnlineMode()) {
+        if (!mpState.meta) mpState.meta = {};
+        mpState.meta.strictModuleMode = val;
+        await getRoomRef('meta/strictModuleMode').set(val).catch(() => {});
+      } else {
+        saveState();
+      }
+      updateGrimoireControlsUI();
+    }
+
+    async function toggleStrictModuleMode() {
+      const next = !getCurrentStrictModuleMode();
+      await persistStrictModuleMode(next);
+      showToast(next
+        ? '🔒 Modo Módulo Estrito ATIVADO: o Mestre consultará o PDF antes de narrar novas salas e evitará improvisos fora do livro.'
+        : '🔓 Modo Módulo Estrito desativado: o Mestre pode mesclar o livro com improviso.'
+      );
+    }
+
+    function getCurrentModuleChanges() {
+      const val = (isOnlineMode() && typeof mpState.meta?.moduleChanges === 'string')
+        ? mpState.meta.moduleChanges
+        : (state.moduleChanges || '');
+      return String(val || '').trim();
+    }
+
+    async function persistModuleChanges(text) {
+      const clean = String(text || '').trim().slice(0, 1100);
+      state.moduleChanges = clean;
+      if (isOnlineMode()) {
+        if (!mpState.meta) mpState.meta = {};
+        mpState.meta.moduleChanges = clean;
+        await getRoomRef('meta/moduleChanges').set(clean).catch(() => {});
+      } else {
+        saveState();
+      }
+      updateGrimoireControlsUI();
+    }
+
+    function appendModuleChange(existingText, newChange) {
+      const cleanNew = String(newChange || '').trim();
+      if (!cleanNew || cleanNew.length < 4) return String(existingText || '').trim();
+      const parts = String(existingText || '')
+        .split(/\s*[;\n]+\s*/)
+        .map(s => s.trim())
+        .filter(Boolean);
+      const normNew = normalizeText(cleanNew);
+      if (parts.some(p => {
+        const np = normalizeText(p);
+        return np === normNew || (normNew.length >= 12 && (np.includes(normNew) || normNew.includes(np)));
+      })) {
+        return parts.join('\n');
+      }
+      parts.push(cleanNew);
+      return parts.slice(-14).join('\n').slice(0, 1100);
+    }
+
+    function countModuleChangeItems(text) {
+      return String(text || '').split(/\s*[;\n]+\s*/).map(s => s.trim()).filter(Boolean).length;
+    }
+
+    function updateGrimoireControlsUI() {
+      const strictBtn = document.getElementById('btnToggleStrictModule');
+      const stateBtn = document.getElementById('btnOpenModuleState');
+      const isStrict = getCurrentStrictModuleMode();
+      if (strictBtn) {
+        strictBtn.textContent = isStrict ? '🔒 Estrito: ON' : '🔓 Estrito: OFF';
+        strictBtn.className = isStrict
+          ? 'text-[10px] font-bold px-2 py-1.5 rounded border transition text-center bg-crimson-100 border-crimson-700 text-crimson-800'
+          : 'text-[10px] font-bold px-2 py-1.5 rounded border transition text-center bg-parchment-200 border-sepia-400 text-sepia-700 hover:bg-parchment-300';
+      }
+      if (stateBtn) {
+        const n = countModuleChangeItems(getCurrentModuleChanges());
+        stateBtn.textContent = n > 0 ? `📋 Estado (${n})` : '📋 Estado Módulo';
+      }
+    }
+
+    function openModuleStateModal() {
+      const changes = getCurrentModuleChanges();
+      const activeDocs = getActiveGrimoireDocs();
+      const totalRooms = activeDocs.reduce((sum, d) => sum + (Array.isArray(d.roomIndex) ? d.roomIndex.length : 0), 0);
+      const isStrict = getCurrentStrictModuleMode();
+
+      const bodyHtml = `
+        <div class="space-y-3 text-xs font-mono">
+          <div class="bg-tsrblue-100/55 border border-tsrblue-700/40 rounded p-2.5 text-sepia-900 leading-relaxed">
+            <strong>Estado Atual do Módulo / Masmorra:</strong> Registre aqui salas já limpas, armadilhas desarmadas, portas abertas ou tesouros saqueados.<br/>
+            Estas anotações <strong>sobrescrevem o texto original do PDF</strong> para impedir que o Mestre ressuscite monstros ou recoloque itens ao voltar numa sala. O Agente Escriba e o Cronista também atualizam esta lista automaticamente.
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-parchment-50 border border-sepia-400 rounded px-2.5 py-1.5 text-[10.5px]">
+            <span>📚 Tomos ativos: <strong>${activeDocs.length}</strong>${totalRooms > 0 ? ` • 🗺 <strong>${totalRooms}</strong> sala(s)/área(s) indexadas 🔒` : ''}</span>
+            <button type="button" onclick="toggleStrictModuleMode().then(()=>openModuleStateModal())" class="px-2 py-0.5 rounded border font-bold text-[10px] ${isStrict ? 'bg-crimson-100 border-crimson-700 text-crimson-800' : 'btn-bronze'}">${isStrict ? '🔒 Módulo Estrito: ON' : '🔓 Módulo Estrito: OFF'}</button>
+          </div>
+
+          <div>
+            <label class="block text-[10px] font-bold text-crimson-800 uppercase mb-1">Alterações já ocorridas (1 por linha ou separadas por ";")</label>
+            <textarea id="moduleChangesTextarea" rows="6" placeholder="Ex:\nSala 4: goblins derrotados, baú de ferro já saqueado\nCorredor Norte: armadilha de fosso desarmada\nPorta Leste (Área 7): destrancada" class="input-parchment w-full rounded p-2 text-xs leading-relaxed">${escapeHtml(changes)}</textarea>
+          </div>
+        </div>
+      `;
+      openModal(
+        '📋 Estado do Módulo / Masmorra',
+        bodyHtml,
+        `<button type="button" onclick="clearModuleChanges()" class="mr-auto px-2.5 py-1.5 text-xs text-crimson-700 hover:underline">🧹 Limpar</button>
+         <button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+         <button type="button" onclick="saveModuleStateFromModal()" class="btn-crimson px-4 py-1.5 rounded text-xs">Salvar Estado</button>`
+      );
+    }
+
+    async function saveModuleStateFromModal() {
+      const val = document.getElementById('moduleChangesTextarea')?.value || '';
+      await persistModuleChanges(val);
+      closeModal();
+      showToast('📋 Estado do Módulo atualizado! O Mestre respeitará estas alterações.');
+    }
+
+    async function clearModuleChanges() {
+      await persistModuleChanges('');
+      openModuleStateModal();
+      showToast('Estado do Módulo limpo.');
+    }
+
+    function normalizeArrayFromFirebase(val) {
+      if (Array.isArray(val)) return val.filter(Boolean);
+      if (val && typeof val === 'object') return Object.values(val).filter(Boolean);
+      return [];
+    }
+
+    // ==================== FASE 3: BANCO ESTRUTURADO DE NPCS & FACÇÕES ====================
+    const NPC_ATTITUDE_META = {
+      aliado:  { icon: '🤝', label: 'Aliado',  cls: 'bg-moss-100 border-moss-700/50 text-moss-800' },
+      neutro:  { icon: '⚖',  label: 'Neutro',  cls: 'bg-parchment-200 border-sepia-400 text-sepia-800' },
+      hostil:  { icon: '⚔',  label: 'Hostil',  cls: 'bg-crimson-100 border-crimson-700/50 text-crimson-800' },
+      incerto: { icon: '❓', label: 'Incerto', cls: 'bg-amber-100 border-amber-700/50 text-amber-900' }
+    };
+
+    const NPC_STATUS_META = {
+      vivo:   { icon: '',   label: 'Vivo',   cls: '' },
+      morto:  { icon: '💀', label: 'Morto',  cls: 'bg-sepia-800 text-parchment-100 border-sepia-900' },
+      sumido: { icon: '🌫', label: 'Sumido', cls: 'bg-amber-100 text-amber-900 border-amber-700/50' },
+      preso:  { icon: '⛓',  label: 'Preso',  cls: 'bg-tsrblue-100 text-tsrblue-800 border-tsrblue-700/50' }
+    };
+
+    function sanitizeNpcEntry(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const name = String(raw.name || '').trim().slice(0, 80);
+      if (!name || name.length < 2) return null;
+      const attRaw = normalizeText(raw.attitude || '');
+      let attitude = 'neutro';
+      if (/aliad|amig|leal|colabor|favor/.test(attRaw)) attitude = 'aliado';
+      else if (/hostil|inimig|antag|desconf|agress|odio|traid/.test(attRaw)) attitude = 'hostil';
+      else if (/incert|mister|ambigu|desconhec/.test(attRaw)) attitude = 'incerto';
+
+      const stRaw = normalizeText(raw.status || '');
+      let status = 'vivo';
+      if (/mort|falec|abatid|assassin|cadav|destru/.test(stRaw)) status = 'morto';
+      else if (/sumid|desaparec|forag|fugiu|desconhec/.test(stRaw)) status = 'sumido';
+      else if (/pres|captur|detid|encarcer/.test(stRaw)) status = 'preso';
+
+      return {
+        id: String(raw.id || `npc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+        name,
+        role: String(raw.role || '').trim().slice(0, 90),
+        location: String(raw.location || '').trim().slice(0, 100),
+        attitude,
+        status,
+        note: String(raw.note || '').trim().slice(0, 180),
+        updatedAt: parseInt(raw.updatedAt, 10) || Date.now()
+      };
+    }
+
+    function getCurrentCampaignNpcs() {
+      const raw = (isOnlineMode() && mpState.meta && mpState.meta.campaignNpcs !== undefined)
+        ? normalizeArrayFromFirebase(mpState.meta.campaignNpcs)
+        : (Array.isArray(state.campaignNpcs) ? state.campaignNpcs : []);
+      return raw.map(sanitizeNpcEntry).filter(Boolean);
+    }
+
+    async function persistCampaignNpcs(list) {
+      const clean = (Array.isArray(list) ? list : [])
+        .map(sanitizeNpcEntry)
+        .filter(Boolean)
+        .slice(0, 30);
+      state.campaignNpcs = clean;
+      if (isOnlineMode()) {
+        if (!mpState.meta) mpState.meta = {};
+        mpState.meta.campaignNpcs = clean;
+        await getRoomRef('meta/campaignNpcs').set(sanitizeForFirebase(clean)).catch(() => {});
+      } else {
+        saveState();
+      }
+      renderCampaignNpcsList();
+    }
+
+    async function mergeCampaignNpcsFromAI(incomingArr) {
+      if (!Array.isArray(incomingArr) || !incomingArr.length) return false;
+      const pcNames = new Set();
+      if (isOnlineMode()) {
+        getPartyPlayerEntries().forEach(([, p]) => {
+          const n = normalizeText(p?.character?.name || '');
+          if (n) pcNames.add(n);
+        });
+      } else {
+        const n = normalizeText(state.character?.name || '');
+        if (n) pcNames.add(n);
+      }
+
+      const cur = getCurrentCampaignNpcs();
+      let changed = false;
+
+      for (const raw of incomingArr.slice(0, 8)) {
+        const inc = sanitizeNpcEntry(raw);
+        if (!inc) continue;
+        const incNorm = normalizeText(inc.name);
+        if (!incNorm || pcNames.has(incNorm)) continue;
+
+        const existingIdx = cur.findIndex(x => {
+          const xn = normalizeText(x.name);
+          return xn === incNorm || (xn.length >= 6 && incNorm.length >= 6 && (xn.includes(incNorm) || incNorm.includes(xn)));
+        });
+
+        if (existingIdx >= 0) {
+          const ex = cur[existingIdx];
+          const merged = {
+            ...ex,
+            role: inc.role || ex.role,
+            location: inc.location || ex.location,
+            attitude: (raw.attitude && String(raw.attitude).trim()) ? inc.attitude : ex.attitude,
+            status: (raw.status && String(raw.status).trim()) ? inc.status : ex.status,
+            note: inc.note || ex.note,
+            updatedAt: Date.now()
+          };
+          if (merged.role !== ex.role || merged.location !== ex.location || merged.attitude !== ex.attitude || merged.status !== ex.status || merged.note !== ex.note) {
+            cur[existingIdx] = merged;
+            changed = true;
+          }
+        } else {
+          cur.push(inc);
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        await persistCampaignNpcs(cur);
+      }
+      return changed;
+    }
+
+    function selectRelevantNpcsForPrompt() {
+      const npcs = getCurrentCampaignNpcs();
+      if (!npcs.length) return [];
+      const anc = getCurrentSceneAnchor();
+      const recentMsgs = state.messages
+        .filter(m => m.role === 'user' || m.role === 'model')
+        .slice(-4)
+        .map(m => m.text || '')
+        .join(' ');
+      const contextNorm = normalizeText(`${anc.location} ${anc.present} ${state.currentChapter || ''} ${recentMsgs}`);
+      const locNorm = normalizeText(`${anc.location} ${state.currentChapter || ''}`);
+      const presNorm = normalizeText(anc.present || '');
+
+      const scored = npcs.map((npc, idx) => {
+        let score = 0;
+        const nameNorm = normalizeText(npc.name);
+        const firstWord = nameNorm.split(/\s+/).find(w => w.length >= 4) || '';
+        const npcLocNorm = normalizeText(npc.location || '');
+
+        if (presNorm && (presNorm.includes(nameNorm) || (firstWord && presNorm.includes(firstWord)))) score += 60;
+        if (contextNorm.includes(nameNorm)) score += 45;
+        else if (firstWord && contextNorm.includes(firstWord)) score += 24;
+
+        if (locNorm && npcLocNorm) {
+          const locTokens = tokenize(npcLocNorm).filter(t => t.length >= 4);
+          if (locTokens.some(t => locNorm.includes(t))) score += 32;
+        }
+        if (npc.status === 'morto' && score > 0) score += 20;
+        return { npc, score, recency: npc.updatedAt || idx };
+      });
+
+      scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : b.recency - a.recency));
+      const matched = scored.filter(s => s.score > 0).slice(0, 8).map(s => s.npc);
+      if (matched.length >= 4) return matched;
+
+      const seenIds = new Set(matched.map(x => x.id));
+      for (const s of scored) {
+        if (matched.length >= 5) break;
+        if (!seenIds.has(s.npc.id)) {
+          seenIds.add(s.npc.id);
+          matched.push(s.npc);
+        }
+      }
+      return matched;
+    }
+
+    function renderCampaignNpcsList() {
+      const box = document.getElementById('campaignNpcsList');
+      const badge = document.getElementById('npcsCountBadge');
+      const npcs = getCurrentCampaignNpcs();
+      if (badge) badge.textContent = String(npcs.length);
+      if (!box) return;
+
+      if (!npcs.length) {
+        box.innerHTML = `<div class="text-[11px] font-mono text-sepia-600 italic bg-parchment-50 border border-dashed border-sepia-400 rounded p-2 text-center">Nenhum NPC/facção registrado. O Agente Cronista cataloga o elenco automaticamente ou adicione em + Novo.</div>`;
+        return;
+      }
+
+      box.innerHTML = npcs.map((npc, idx) => {
+        const att = NPC_ATTITUDE_META[npc.attitude] || NPC_ATTITUDE_META.neutro;
+        const st = NPC_STATUS_META[npc.status] || NPC_STATUS_META.vivo;
+        const deadCls = npc.status === 'morto' ? 'opacity-70' : '';
+        return `
+          <div class="bg-parchment-50 border border-sepia-400 rounded p-2 text-[11px] font-mono space-y-1 ${deadCls}">
+            <div class="flex items-start justify-between gap-1.5">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1">
+                  <strong class="text-crimson-800 ${npc.status === 'morto' ? 'line-through' : ''}">${escapeHtml(npc.name)}</strong>
+                  <span class="text-[9px] px-1 py-0.2 rounded border ${att.cls}">${att.icon} ${att.label}</span>
+                  ${npc.status !== 'vivo' ? `<span class="text-[9px] px-1 py-0.2 rounded border ${st.cls}">${st.icon} ${st.label}</span>` : ''}
+                </div>
+                ${(npc.role || npc.location) ? `<div class="text-[10px] text-sepia-700 truncate">${escapeHtml([npc.role, npc.location].filter(Boolean).join(' • '))}</div>` : ''}
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="openCampaignNpcModal(${idx})" class="text-[10px] text-tsrblue-700 hover:underline px-0.5" title="Editar NPC/Facção">✎</button>
+                <button type="button" onclick="deleteCampaignNpc(${idx})" class="text-[10px] text-sepia-500 hover:text-crimson-700 px-0.5" title="Remover">✕</button>
+              </div>
+            </div>
+            ${npc.note ? `<div class="text-[10px] text-sepia-800 leading-snug">${escapeHtml(npc.note)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openCampaignNpcModal(idx = -1) {
+      const npcs = getCurrentCampaignNpcs();
+      const item = idx >= 0 && npcs[idx] ? npcs[idx] : { name: '', role: '', location: getCurrentSceneAnchor().location || '', attitude: 'neutro', status: 'vivo', note: '' };
+      const bodyHtml = `
+        <div class="space-y-2.5 text-xs font-mono">
+          <div>
+            <label class="block text-[10px] font-bold text-crimson-800 uppercase mb-0.5">Nome do NPC ou Facção</label>
+            <input id="npcEditName" type="text" value="${escapeHtml(item.name)}" placeholder="Ex: Sargento Miller, Guilda dos Ladrões..." class="input-parchment w-full rounded px-2 py-1.5 text-xs font-bold" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold text-sepia-700 uppercase mb-0.5">Papel / Título</label>
+              <input id="npcEditRole" type="text" value="${escapeHtml(item.role)}" placeholder="Ex: Oficial da Guarda, Taverneiro..." class="input-parchment w-full rounded px-2 py-1 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-sepia-700 uppercase mb-0.5">Local / Região</label>
+              <input id="npcEditLocation" type="text" value="${escapeHtml(item.location)}" placeholder="Ex: Mordent — Estalagem do Corvo" class="input-parchment w-full rounded px-2 py-1 text-xs" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold text-sepia-700 uppercase mb-0.5">Atitude</label>
+              <select id="npcEditAttitude" class="input-parchment w-full rounded px-2 py-1 text-xs">
+                <option value="aliado" ${item.attitude === 'aliado' ? 'selected' : ''}>🤝 Aliado</option>
+                <option value="neutro" ${item.attitude === 'neutro' ? 'selected' : ''}>⚖ Neutro</option>
+                <option value="hostil" ${item.attitude === 'hostil' ? 'selected' : ''}>⚔ Hostil</option>
+                <option value="incerto" ${item.attitude === 'incerto' ? 'selected' : ''}>❓ Incerto</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-sepia-700 uppercase mb-0.5">Status</label>
+              <select id="npcEditStatus" class="input-parchment w-full rounded px-2 py-1 text-xs">
+                <option value="vivo" ${item.status === 'vivo' ? 'selected' : ''}>✓ Vivo / Ativo</option>
+                <option value="morto" ${item.status === 'morto' ? 'selected' : ''}>💀 Morto</option>
+                <option value="sumido" ${item.status === 'sumido' ? 'selected' : ''}>🌫 Sumido</option>
+                <option value="preso" ${item.status === 'preso' ? 'selected' : ''}>⛓ Preso</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-sepia-700 uppercase mb-0.5">Nota Curta (motivação, segredo conhecido ou vínculo)</label>
+            <textarea id="npcEditNote" rows="2" placeholder="Ex: Desconfia do mordomo; prometeu 50 PO se encontrarmos o anel..." class="input-parchment w-full rounded p-2 text-xs">${escapeHtml(item.note)}</textarea>
+          </div>
+        </div>
+      `;
+      openModal(
+        idx >= 0 ? `🎭 Editar NPC — ${item.name}` : '🎭 Novo NPC / Facção',
+        bodyHtml,
+        `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+         <button type="button" onclick="saveCampaignNpcFromModal(${idx})" class="btn-crimson px-4 py-1.5 rounded text-xs">Salvar</button>`
+      );
+    }
+
+    async function saveCampaignNpcFromModal(idx = -1) {
+      const name = (document.getElementById('npcEditName')?.value || '').trim();
+      if (!name) {
+        showToast('Informe o nome do NPC ou facção.', true);
+        return;
+      }
+      const npcs = getCurrentCampaignNpcs();
+      const prev = idx >= 0 && npcs[idx] ? npcs[idx] : null;
+      const entry = sanitizeNpcEntry({
+        id: prev?.id,
+        name,
+        role: document.getElementById('npcEditRole')?.value || '',
+        location: document.getElementById('npcEditLocation')?.value || '',
+        attitude: document.getElementById('npcEditAttitude')?.value || 'neutro',
+        status: document.getElementById('npcEditStatus')?.value || 'vivo',
+        note: document.getElementById('npcEditNote')?.value || '',
+        updatedAt: Date.now()
+      });
+      if (!entry) return;
+      if (idx >= 0 && npcs[idx]) npcs[idx] = entry;
+      else npcs.push(entry);
+      await persistCampaignNpcs(npcs);
+      closeModal();
+      showToast(`🎭 "${entry.name}" salvo no Elenco da Campanha!`);
+    }
+
+    async function deleteCampaignNpc(idx) {
+      const npcs = getCurrentCampaignNpcs();
+      const removed = npcs.splice(idx, 1)[0];
+      await persistCampaignNpcs(npcs);
+      if (removed) showToast(`NPC "${removed.name}" removido do elenco.`);
+    }
+
+    // ==================== FASE 3: RELÓGIOS DE AMEAÇA (FRENTES DINÂMICAS) ====================
+    function sanitizeThreatClock(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const title = String(raw.title || '').trim().slice(0, 90);
+      if (!title || title.length < 2) return null;
+      const max = Math.max(2, Math.min(12, parseInt(raw.max, 10) || 6));
+      const current = Math.max(0, Math.min(max, parseInt(raw.current, 10) || 0));
+      return {
+        id: String(raw.id || `clk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+        title,
+        current,
+        max,
+        consequence: String(raw.consequence || '').trim().slice(0, 260),
+        advanceOnRest: raw.advanceOnRest !== false,
+        secret: Boolean(raw.secret)
+      };
+    }
+
+    function getCurrentThreatClocks() {
+      const raw = (isOnlineMode() && mpState.meta && mpState.meta.threatClocks !== undefined)
+        ? normalizeArrayFromFirebase(mpState.meta.threatClocks)
+        : (Array.isArray(state.threatClocks) ? state.threatClocks : []);
+      return raw.map(sanitizeThreatClock).filter(Boolean);
+    }
+
+    async function persistThreatClocks(list) {
+      const clean = (Array.isArray(list) ? list : [])
+        .map(sanitizeThreatClock)
+        .filter(Boolean)
+        .slice(0, 8);
+      state.threatClocks = clean;
+      if (isOnlineMode()) {
+        if (!mpState.meta) mpState.meta = {};
+        mpState.meta.threatClocks = clean;
+        await getRoomRef('meta/threatClocks').set(sanitizeForFirebase(clean)).catch(() => {});
+      } else {
+        saveState();
+      }
+      renderThreatClocksList();
+    }
+
+    function extractThreatClockFromBlueprint(bpText) {
+      const txt = String(bpText || '').trim();
+      if (!txt) return null;
+      const m = txt.match(/VIL[ÃA]O\s*&?\s*REL[ÓO]GIO[^\n]*\n([\s\S]*?)(?=\n(?:ELENCO|CADEIA|[ÂA]NCORA)|$)/i);
+      if (!m || !m[1]) return null;
+      const block = m[1].replace(/\s+/g, ' ').trim();
+      if (block.length < 15) return null;
+      return sanitizeThreatClock({
+        title: 'Trama Oculta da Aventura',
+        current: 0,
+        max: 6,
+        consequence: block.slice(0, 250),
+        advanceOnRest: true,
+        secret: true
+      });
+    }
+
+    async function advanceThreatClock(idx, delta) {
+      const clocks = getCurrentThreatClocks();
+      const clk = clocks[idx];
+      if (!clk) return;
+      const prev = clk.current;
+      clk.current = Math.max(0, Math.min(clk.max, clk.current + delta));
+      if (clk.current === prev) return;
+      await persistThreatClocks(clocks);
+      const visibleName = clk.secret ? 'Ameaça Oculta' : clk.title;
+      if (clk.current >= clk.max) {
+        showToast(`🔥 Relógio completo (${clk.current}/${clk.max}): ${visibleName}! A consequência entra em ação na próxima cena.`, true);
+      } else {
+        showToast(`⏳ ${visibleName}: ${clk.current}/${clk.max}.`);
+      }
+    }
+
+    async function advanceThreatClocksOnRest(days = 1) {
+      const step = Math.max(1, Math.min(4, parseInt(days, 10) || 1));
+      const clocks = getCurrentThreatClocks();
+      const advanced = [];
+      const triggered = [];
+      let changed = false;
+
+      for (const clk of clocks) {
+        if (clk.advanceOnRest === false || clk.current >= clk.max) continue;
+        clk.current = Math.min(clk.max, clk.current + step);
+        changed = true;
+        const lbl = clk.secret ? 'Ameaça Oculta' : clk.title;
+        advanced.push(`${lbl} (${clk.current}/${clk.max})`);
+        if (clk.current >= clk.max) triggered.push(lbl);
+      }
+
+      if (changed) {
+        await persistThreatClocks(clocks);
+      }
+      return { advanced, triggered };
+    }
+
+    async function applyClockAdvancesFromChronicle(advancesArr) {
+      if (!Array.isArray(advancesArr) || !advancesArr.length) return [];
+      const clocks = getCurrentThreatClocks();
+      if (!clocks.length) return [];
+      const notices = [];
+      let changed = false;
+
+      for (const adv of advancesArr.slice(0, 4)) {
+        if (!adv) continue;
+        const delta = parseInt(adv.delta, 10) || 0;
+        if (!delta) continue;
+        const qNorm = normalizeText(adv.title || '');
+        let target = clocks.find(c => normalizeText(c.title) === qNorm);
+        if (!target && qNorm) {
+          target = clocks.find(c => normalizeText(c.title).includes(qNorm) || qNorm.includes(normalizeText(c.title)));
+        }
+        if (!target && clocks.length === 1) target = clocks[0];
+        if (!target) continue;
+
+        const prev = target.current;
+        target.current = Math.max(0, Math.min(target.max, target.current + delta));
+        if (target.current !== prev) {
+          changed = true;
+          const lbl = target.secret ? 'Ameaça nos bastidores' : target.title;
+          notices.push(`${lbl} (${target.current}/${target.max})`);
+        }
+      }
+
+      if (changed) {
+        await persistThreatClocks(clocks);
+      }
+      return notices;
+    }
+
+    function renderThreatClockSegmentsHtml(current, max) {
+      let out = '';
+      for (let i = 0; i < max; i++) {
+        const filled = i < current;
+        const isCritical = current >= max;
+        const cls = filled
+          ? (isCritical ? 'bg-crimson-700 border-crimson-900' : 'bg-amber-700 border-amber-900')
+          : 'bg-parchment-200 border-sepia-400';
+        out += `<span class="inline-block h-2 flex-1 rounded-sm border ${cls}"></span>`;
+      }
+      return `<div class="flex items-center gap-0.5">${out}</div>`;
+    }
+
+    function renderThreatClocksList() {
+      const box = document.getElementById('threatClocksList');
+      const badge = document.getElementById('clocksCountBadge');
+      const clocks = getCurrentThreatClocks();
+      if (badge) badge.textContent = String(clocks.length);
+      if (!box) return;
+
+      if (!clocks.length) {
+        box.innerHTML = `<div class="text-[11px] font-mono text-sepia-600 italic bg-parchment-50 border border-dashed border-sepia-400 rounded p-2 text-center">Nenhum relógio de ameaça ativo. Aventuras novas criam uma frente oculta automaticamente ou crie em + Nova Frente.</div>`;
+        return;
+      }
+
+      box.innerHTML = clocks.map((clk, idx) => {
+        const isFull = clk.current >= clk.max;
+        const titleDisplay = clk.secret ? '🔒 Ameaça nos Bastidores (Arquiteto)' : clk.title;
+        return `
+          <div class="bg-parchment-50 border ${isFull ? 'border-crimson-700' : 'border-sepia-400'} rounded p-2 text-[11px] font-mono space-y-1.5">
+            <div class="flex items-center justify-between gap-1.5">
+              <strong class="truncate ${isFull ? 'text-crimson-800' : 'text-sepia-900'}" title="${clk.secret ? 'Protegido contra spoilers' : escapeHtml(clk.title)}">${escapeHtml(titleDisplay)}</strong>
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="text-[10px] font-bold ${isFull ? 'text-crimson-800' : 'text-amber-900'}">${clk.current}/${clk.max}</span>
+                <button type="button" onclick="advanceThreatClock(${idx}, -1)" class="w-5 h-5 rounded btn-bronze text-[11px] leading-none font-bold" title="Recuar 1 segmento">-</button>
+                <button type="button" onclick="advanceThreatClock(${idx}, 1)" class="w-5 h-5 rounded btn-bronze text-[11px] leading-none font-bold" title="Avançar 1 segmento">+</button>
+                ${clk.secret
+                  ? `<button type="button" onclick="confirmRevealSecretClock(${idx})" class="text-[10px] text-tsrblue-700 hover:underline px-0.5" title="Revelar/Editar relógio oculto (contém spoiler)">👁</button>`
+                  : `<button type="button" onclick="openThreatClockModal(${idx})" class="text-[10px] text-tsrblue-700 hover:underline px-0.5" title="Editar relógio">✎</button>`}
+                <button type="button" onclick="deleteThreatClock(${idx})" class="text-[10px] text-sepia-500 hover:text-crimson-700 px-0.5" title="Remover">✕</button>
+              </div>
+            </div>
+            ${renderThreatClockSegmentsHtml(clk.current, clk.max)}
+            ${!clk.secret && clk.consequence ? `<div class="text-[10px] text-sepia-700 leading-snug">${isFull ? '🔥 <strong>Ativo:</strong> ' : ''}${escapeHtml(clk.consequence)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function confirmRevealSecretClock(idx) {
+      openModal(
+        '⚠️ Aviso de Spoiler — Relógio Oculto',
+        `<p class="text-xs font-mono text-sepia-900">Este Relógio de Ameaça foi criado nos bastidores pelo <strong>Agente Arquiteto</strong> e contém estágios futuros do vilão. Deseja revelá-lo para editar?</p>`,
+        `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Voltar (sem spoilers)</button>
+         <button type="button" onclick="openThreatClockModal(${idx})" class="btn-crimson px-3.5 py-1.5 rounded text-xs">👁 Revelar &amp; Editar</button>`
+      );
+    }
+
+    function openThreatClockModal(idx = -1) {
+      const clocks = getCurrentThreatClocks();
+      const item = idx >= 0 && clocks[idx] ? clocks[idx] : { title: '', current: 0, max: 6, consequence: '', advanceOnRest: true, secret: false };
+      const bodyHtml = `
+        <div class="space-y-2.5 text-xs font-mono">
+          <div>
+            <label class="block text-[10px] font-bold text-crimson-800 uppercase mb-0.5">Nome da Ameaça / Frente</label>
+            <input id="clkEditTitle" type="text" value="${escapeHtml(item.title)}" placeholder="Ex: Ritual do Culto na Cripta, Suspeita da Guarda..." class="input-parchment w-full rounded px-2 py-1.5 text-xs font-bold" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold text-sepia-700 uppercase mb-0.5">Progresso Atual</label>
+              <input id="clkEditCur" type="number" min="0" max="12" value="${item.current}" class="input-parchment w-full rounded px-2 py-1 text-xs text-center font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-sepia-700 uppercase mb-0.5">Total de Segmentos</label>
+              <select id="clkEditMax" class="input-parchment w-full rounded px-2 py-1 text-xs font-bold">
+                <option value="4" ${item.max === 4 ? 'selected' : ''}>4 (Curto / Urgente)</option>
+                <option value="6" ${item.max === 6 ? 'selected' : ''}>6 (Padrão)</option>
+                <option value="8" ${item.max === 8 ? 'selected' : ''}>8 (Campanha Longa)</option>
+                <option value="10" ${item.max === 10 ? 'selected' : ''}>10 (Épico)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-sepia-700 uppercase mb-0.5">Consequência / Estágios (usado pelo Mestre IA)</label>
+            <textarea id="clkEditConseq" rows="3" placeholder="Ex: Ao chegar em 3/6 os cultistas sequestram o ferreiro; em 6/6 invocam o demônio sob a igreja." class="input-parchment w-full rounded p-2 text-xs">${escapeHtml(item.consequence)}</textarea>
+          </div>
+          <div class="space-y-1">
+            <label class="flex items-center gap-1.5 cursor-pointer text-sepia-900">
+              <input id="clkEditRest" type="checkbox" ${item.advanceOnRest !== false ? 'checked' : ''} class="accent-red-800" />
+              <span>🌙 Avançar automaticamente +1 por dia de descanso prolongado</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer text-sepia-700">
+              <input id="clkEditSecret" type="checkbox" ${item.secret ? 'checked' : ''} class="accent-blue-800" />
+              <span>🔒 Ocultar título e consequência no cartão (anti-spoiler)</span>
+            </label>
+          </div>
+        </div>
+      `;
+      openModal(
+        idx >= 0 ? '⏳ Editar Relógio de Ameaça' : '⏳ Novo Relógio de Ameaça (Frente)',
+        bodyHtml,
+        `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+         <button type="button" onclick="saveThreatClockFromModal(${idx})" class="btn-crimson px-4 py-1.5 rounded text-xs">Salvar Frente</button>`
+      );
+    }
+
+    async function saveThreatClockFromModal(idx = -1) {
+      const title = (document.getElementById('clkEditTitle')?.value || '').trim();
+      if (!title) {
+        showToast('Informe o nome do Relógio de Ameaça.', true);
+        return;
+      }
+      const clocks = getCurrentThreatClocks();
+      const prev = idx >= 0 && clocks[idx] ? clocks[idx] : null;
+      const entry = sanitizeThreatClock({
+        id: prev?.id,
+        title,
+        current: parseInt(document.getElementById('clkEditCur')?.value, 10) || 0,
+        max: parseInt(document.getElementById('clkEditMax')?.value, 10) || 6,
+        consequence: document.getElementById('clkEditConseq')?.value || '',
+        advanceOnRest: Boolean(document.getElementById('clkEditRest')?.checked),
+        secret: Boolean(document.getElementById('clkEditSecret')?.checked)
+      });
+      if (!entry) return;
+      if (idx >= 0 && clocks[idx]) clocks[idx] = entry;
+      else clocks.push(entry);
+      await persistThreatClocks(clocks);
+      closeModal();
+      showToast(`⏳ Frente "${entry.secret ? 'Ameaça Oculta' : entry.title}" salva (${entry.current}/${entry.max})!`);
+    }
+
+    async function deleteThreatClock(idx) {
+      const clocks = getCurrentThreatClocks();
+      const removed = clocks.splice(idx, 1)[0];
+      await persistThreatClocks(clocks);
+      if (removed) showToast('Relógio de Ameaça removido.');
+    }
+
     function appendCanonicalFact(existingFacts, newFact) {
       const cleanNew = String(newFact || '').trim();
       if (!cleanNew || cleanNew.length < 4) return String(existingFacts || '').trim();
@@ -5333,6 +6114,14 @@
         if (!next.location || !normalizeText(next.location).includes(normalizeText(focus))) {
           next.location = next.location ? `${next.location} (${focus})` : focus;
           await persistSceneAnchor(next);
+        }
+      }
+      // Registra silenciosamente alterações permanentes em salas/armadilhas/tesouros do módulo
+      if (typeof sceneUpd.moduleChange === 'string' && sceneUpd.moduleChange.trim().length >= 4 && getActiveGrimoireDocs().length > 0) {
+        const curMod = getCurrentModuleChanges();
+        const mergedMod = appendModuleChange(curMod, sceneUpd.moduleChange);
+        if (mergedMod !== curMod) {
+          await persistModuleChanges(mergedMod);
         }
       }
     }
@@ -5442,6 +6231,10 @@ CADEIA DE PISTAS (3-4 INDÍCIOS):
         const bp = String(res.text || '').trim();
         if (bp.length > 40) {
           await persistAdventureBlueprint(bp);
+          const autoClk = extractThreatClockFromBlueprint(bp);
+          if (autoClk) {
+            await persistThreatClocks([autoClk]);
+          }
           return bp;
         }
       } catch (err) {
@@ -5521,7 +6314,8 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
     "timeWeather": "",
     "present": "",
     "newFact": "",
-    "moduleFocus": ""
+    "moduleFocus": "",
+    "moduleChange": ""
   }
 }
 Regras:
@@ -5531,7 +6325,7 @@ Regras:
 - Se o Mestre conceder XP ou tesouro "para cada aventureiro" ou "para o grupo", crie uma entrada em characterUpdates para CADA personagem listado em PERSONAGENS NA MESA com sua parcela.
 - Inclua em characterUpdates SOMENTE personagens que tiveram pelo menos uma alteração real.
 - Em enemyUpdates, marque "defeated": true SOMENTE se o Mestre narrou explicitamente que aquele inimigo morreu, caiu inconsciente/desfalecido, se rendeu ou fugiu do combate. Se o inimigo sobreviveu e continua lutando (mesmo ferido ou listado em [COMBATE:...]), mantenha "defeated": false.
-- Em sceneUpdate: preencha apenas os campos que realmente mudaram ou foram estabelecidos nesta rodada (deixe "" se não mudou). Em "location", preserve sempre o domínio/cidade + local específico (ex.: "Mordent — Mansão von Roelen, Quarto do Barão"). Em "newFact", registre no máximo 1 fato imutável importante revelado (ex.: "Barão encontrado morto com 2 perfurações sem sangue; porta trancada por dentro").${hasPdfs ? ' Em "moduleFocus", se o grupo entrou em outra sala/área/capítulo do módulo PDF, coloque o nome/número curto dessa área.' : ''}`;
+- Em sceneUpdate: preencha apenas os campos que realmente mudaram ou foram estabelecidos nesta rodada (deixe "" se não mudou). Em "location", preserve sempre o domínio/cidade + local específico (ex.: "Mordent — Mansão von Roelen, Quarto do Barão"). Em "newFact", registre no máximo 1 fato imutável importante revelado (ex.: "Barão encontrado morto com 2 perfurações sem sangue; porta trancada por dentro").${hasPdfs ? ' Em "moduleFocus", se o grupo entrou em outra sala/área/capítulo do módulo PDF, coloque o nome/número curto dessa área. Em "moduleChange", se nesta rodada alguma sala/área teve inimigos derrotados, armadilha desarmada/disparada, porta destrancada ou tesouro saqueado, registre em 1 frase curta com o número/nome da sala (ex.: "Área 4: goblins mortos e baú saqueado"); caso contrário deixe "".' : ''}`;
 
         const res = await callGeminiDetailed({
           generationConfig: {
@@ -5809,6 +6603,10 @@ Regras:
         .slice(0, 9500);
 
       const curAnchor = getCurrentSceneAnchor();
+      const curModChanges = getCurrentModuleChanges();
+      const hasModuleContext = getActiveGrimoireDocs().length > 0 || Boolean(curModChanges);
+      const curNpcs = getCurrentCampaignNpcs();
+      const curClocks = getCurrentThreatClocks();
       const blueprint = getCurrentAdventureBlueprint();
       const activeMaps = getActiveGrimoireDocs()
         .filter(d => d.moduleMap && d.moduleMap.trim())
@@ -5820,7 +6618,7 @@ Regras:
 Analise a memória anterior, o estado canônico atual e as rodadas recentes para consolidar a continuidade da campanha sem contradições.
 
 CENÁRIO ATIVO: ${state.activeSetting || 'AD&D 2E'}${getCurrentCampaignDirectives() ? `\nRESTRIÇÕES / DIRETRIZES PERMANENTES DO JOGADOR (NUNCA VIOLAR): ${getCurrentCampaignDirectives()}` : ''}
-ESTADO CANÔNICO ATUAL: ${JSON.stringify(curAnchor)}
+ESTADO CANÔNICO ATUAL: ${JSON.stringify(curAnchor)}${hasModuleContext ? `\nALTERAÇÕES JÁ OCORRIDAS NO MÓDULO/MASMORRA:\n${curModChanges || 'Nenhuma registrada ainda'}` : ''}${curNpcs.length ? `\nELENCO ATUAL (NPCS JÁ REGISTRADOS):\n${curNpcs.slice(0, 14).map(n => `- ${n.name} (${n.role || 'NPC'}, ${n.location || '?'}, ${n.attitude}, ${n.status})`).join('\n')}` : ''}${curClocks.length ? `\nRELÓGIOS DE AMEAÇA ATIVOS:\n${curClocks.map(c => `- ${c.title}: ${c.current}/${c.max}${c.consequence ? ` (${c.consequence.slice(0, 110)})` : ''}`).join('\n')}` : ''}
 MEMÓRIA ANTERIOR:
 ${state.campaignMemory || 'Nenhuma'}
 ${secretGuide ? `\nROTEIRO/MÓDULO SECRETO (CONFIDENCIAL — USE APENAS PARA O CAMPO directorBeat; NÃO COLOQUE SPOILERS EM memoryText):\n${secretGuide.slice(0, 1800)}` : ''}
@@ -5837,7 +6635,10 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
     "canonicalFacts": "Fatos imutáveis já estabelecidos separados por ponto e vírgula (nomes exatos, mortes, pistas, portas trancadas, região correta)"
   },
   "memoryText": "Texto organizado (máximo 16 linhas) sem spoilers futuros com exatamente estes cabeçalhos:\nLOCAL EXATO & ATMOSFERA: ...\nPRESENTES NA CENA: ...\nFATOS IMUTÁVEIS: ...\nEVENTOS: ...\nNPCS: nome — papel e atitude\nMISSÕES & PISTAS: objetivos em aberto",
-  "directorBeat": "Nota confidencial de bastidores em 1 a 2 linhas para o Mestre IA (como manter o ritmo, oferecer naturalmente uma pista perdida ou fazer a ameaça avançar nos bastidores sem forçar o jogador; deixe vazio se não houver necessidade)."
+  "directorBeat": "Nota confidencial de bastidores em 1 a 2 linhas para o Mestre IA (como manter o ritmo, oferecer naturalmente uma pista perdida ou fazer a ameaça avançar nos bastidores sem forçar o jogador; deixe vazio se não houver necessidade).",
+  "npcs": [
+    { "name": "Nome exato do NPC ou facção que apareceu/mudou", "role": "Papel curto", "location": "Local/Região", "attitude": "aliado|neutro|hostil|incerto", "status": "vivo|morto|sumido|preso", "note": "Detalhe importante conhecido pelo grupo (sem spoilers futuros)" }
+  ]${curClocks.length ? ',\n  "clockAdvances": [ { "title": "Nome exato do relógio", "delta": 1, "reason": "Motivo curto (só se houve passagem de tempo, falha grave ou avanço dos vilões; caso contrário [])" } ]' : ''}${hasModuleContext ? ',\n  "moduleChanges": "Lista consolidada e concisa (1 item por linha, máx. 12 linhas) das salas/áreas já alteradas na masmorra/módulo (monstros mortos, armadilhas desarmadas, portas abertas, baús saqueados) para não resetar o PDF."' : ''}
 }`;
 
       const res = await callGeminiDetailed({
@@ -5861,6 +6662,16 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
         }
         if (typeof parsed.directorBeat === 'string' && parsed.directorBeat.trim()) {
           await persistDirectorBeat(parsed.directorBeat.trim());
+        }
+        if (hasModuleContext && typeof parsed.moduleChanges === 'string' && parsed.moduleChanges.trim().length > 3) {
+          await persistModuleChanges(parsed.moduleChanges.trim());
+        }
+        if (Array.isArray(parsed.npcs) && parsed.npcs.length) {
+          await mergeCampaignNpcsFromAI(parsed.npcs);
+        }
+        if (Array.isArray(parsed.clockAdvances) && parsed.clockAdvances.length) {
+          const clkNotices = await applyClockAdvancesFromChronicle(parsed.clockAdvances);
+          if (clkNotices.length) showToast(`⏳ Relógio avançou nos bastidores: ${clkNotices.join(', ')}`);
         }
         if (typeof parsed.memoryText === 'string' && parsed.memoryText.trim().length > 20) {
           state.campaignMemory = parsed.memoryText.trim();
@@ -6376,6 +7187,128 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
       showToast(`⚖ Moedas divididas (${activeIds.length} aventureiros): ${summary} cada!`);
     }
 
+    function getExploreTimePeriodLabel(hour) {
+      const h = ((parseInt(hour, 10) || 0) % 24 + 24) % 24;
+      if (h < 5) return 'Madrugada';
+      if (h < 12) return 'Manhã';
+      if (h < 18) return 'Tarde';
+      if (h < 20) return 'Anoitecer';
+      return 'Noite';
+    }
+
+    function inferOpeningHourFromWeather(weatherText) {
+      const w = normalizeText(weatherText || '');
+      if (/madrugada|antes do amanhecer/.test(w)) return 2;
+      if (/meio-dia|sol forte/.test(w)) return 12;
+      if (/amanhec|aurora|alvorada/.test(w)) return 6;
+      if (/\btarde\b/.test(w)) return 15;
+      if (/entardec|crepuscul|anoitec/.test(w)) return 18;
+      if (/noite|noturn/.test(w)) return 21;
+      return 8;
+    }
+
+    function buildExploreClockStamp(exp) {
+      const day = Math.max(1, parseInt(exp?.day, 10) || 1);
+      const hour = Math.max(0, Math.min(23, isNaN(parseInt(exp?.hour, 10)) ? 8 : parseInt(exp.hour, 10)));
+      const turns = Math.max(0, parseInt(exp?.turns, 10) || 0);
+      const hh = String(hour).padStart(2, '0');
+      const mm = String((turns % 6) * 10).padStart(2, '0');
+      const period = getExploreTimePeriodLabel(hour);
+      const clockStr = `${hh}:${mm}`;
+      return { day, hour, turns, hh, mm, period, clockStr, fullLabel: `Dia ${day} • ${clockStr} (${period})` };
+    }
+
+    function mergeTimePeriodWithWeather(prevTimeWeather, exp) {
+      const st = buildExploreClockStamp(exp);
+      const stamp = `${st.period} (${st.clockStr}, Dia ${st.day})`;
+      const raw = String(prevTimeWeather || '').trim();
+      if (!raw) return stamp;
+      const alreadyStamped = raw.match(/^(?:Madrugada|Manh[ãa]|Tarde|Anoitecer|Crep[úu]sculo(?:\s*\/\s*Anoitecer)?|Noite)\s*\(\d{2}:\d{2},\s*Dia\s*\d+\)\s*(?:—\s*|-\s*)?(.*)$/i);
+      if (alreadyStamped) {
+        const w = (alreadyStamped[1] || '').trim();
+        return w ? `${stamp} — ${w}` : stamp;
+      }
+      let stripped = raw.replace(
+        /^(?:ao\s+entardecer|no\s+crep[úu]sculo(?:\s+alaranjado)?|numa?\s+madrugada(?:\s+silenciosa)?|numa?\s+noite(?:\s+fechada)?|sob\s+sol\s+forte\s+de\s+meio-dia|no\s+turno\s+(?:noturno|de\s+movimento\s+intenso)|(?:de|pela|na)?\s*(?:madrugada|manh[ãa]|tarde|anoitecer|crep[úu]sculo|noite))\b/i,
+        ''
+      ).trim();
+      stripped = stripped.replace(/^(?:[,;:—\-]+|\b(?:em\s+meio\s+a|durante|sob|com|de|do|da|em|no|na|e)\b)\s*/i, '').trim();
+      return (stripped && stripped.length >= 3) ? `${stamp} — ${stripped}` : stamp;
+    }
+
+    function computeRestMinutes(mode, days) {
+      const d = Math.max(1, Math.min(14, parseInt(days, 10) || 1));
+      if (mode === 'complete') return d * 1440;
+      return d === 1 ? 480 : ((d - 1) * 1440 + 480);
+    }
+
+    function formatDurationPt(totalMinutes) {
+      const mins = Math.max(0, Math.round(totalMinutes));
+      const d = Math.floor(mins / 1440);
+      const rem = mins % 1440;
+      const h = Math.floor(rem / 60);
+      const m = rem % 60;
+      const parts = [];
+      if (d > 0) parts.push(`${d} dia${d > 1 ? 's' : ''}`);
+      if (h > 0) parts.push(`${h}h`);
+      if (m > 0 && d === 0) parts.push(`${m}m`);
+      return parts.join(' e ') || '0m';
+    }
+
+    function projectExploreClock(exp, deltaMinutes) {
+      const deltaTurns = Math.max(0, Math.round((parseInt(deltaMinutes, 10) || 0) / 10));
+      const prevTotalMins = (exp.day - 1) * 1440 + exp.hour * 60 + (exp.turns % 6) * 10;
+      const nextTotalMins = prevTotalMins + deltaTurns * 10;
+      const day = Math.floor(nextTotalMins / 1440) + 1;
+      const dayMins = nextTotalMins % 1440;
+      const hour = Math.floor(dayMins / 60);
+      const turns = exp.turns + deltaTurns;
+      return { ...exp, day, hour, turns, deltaTurns };
+    }
+
+    async function advanceExploreMinutes(deltaMinutes, opts = {}) {
+      const prevExp = getPartyExploreData();
+      const prevStamp = buildExploreClockStamp(prevExp);
+      const projected = projectExploreClock(prevExp, deltaMinutes);
+      const extinguished = [];
+      const lights = prevExp.lights
+        .map(l => ({ ...l, turnsLeft: l.turnsLeft - projected.deltaTurns }))
+        .filter(l => {
+          if (l.turnsLeft <= 0) {
+            extinguished.push(`${l.name}${l.holder ? ` (${l.holder})` : ''}`);
+            return false;
+          }
+          return true;
+        });
+
+      const nextExp = {
+        marchingOrder: prevExp.marchingOrder,
+        lights,
+        day: projected.day,
+        hour: projected.hour,
+        turns: projected.turns
+      };
+      await savePartyExploreData(nextExp);
+
+      const nextStamp = buildExploreClockStamp(nextExp);
+      if (opts.syncAnchor !== false) {
+        const curAnc = getCurrentSceneAnchor();
+        await persistSceneAnchor({
+          ...curAnc,
+          timeWeather: mergeTimePeriodWithWeather(curAnc.timeWeather, nextExp)
+        });
+      }
+      return { exp: nextExp, prevStamp, nextStamp, extinguished };
+    }
+
+    function applyExploreClockToSceneInput() {
+      const inp = document.getElementById('sceneAnchorTimeWeather');
+      if (!inp) return;
+      const exp = getPartyExploreData();
+      inp.value = mergeTimePeriodWithWeather(inp.value, exp);
+      showToast('🕒 Horário do relógio aplicado ao campo (clique em Salvar Âncora).');
+    }
+
     function getPartyExploreData() {
       const src = isOnlineMode() ? mpState.partyExplore : state.partyExplore;
       return {
@@ -6437,6 +7370,9 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
       const anchor = getCurrentSceneAnchor();
       const campDirectives = getCurrentCampaignDirectives();
       const hasBp = Boolean(getCurrentAdventureBlueprint());
+      const modChangeCount = countModuleChangeItems(getCurrentModuleChanges());
+      const showModStateLink = getActiveGrimoireDocs().length > 0 || modChangeCount > 0;
+      const activeClocks = getCurrentThreatClocks();
       const bodyHtml = `
         <div class="space-y-3 text-xs font-mono">
           <!-- Local & Estado Canônico da Cena (Âncora do Mestre IA) -->
@@ -6448,7 +7384,10 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
             <div class="space-y-1.5">
               <input id="sceneAnchorLocation" type="text" value="${escapeHtml(anchor.location)}" placeholder="Local exato (ex.: Mordent — Mansão von Roelen, Quarto do Barão)" class="input-parchment w-full rounded px-2 py-1 text-xs font-semibold" />
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                <input id="sceneAnchorTimeWeather" type="text" value="${escapeHtml(anchor.timeWeather)}" placeholder="Horário/Clima (ex.: Noite chuvosa)" class="input-parchment w-full rounded px-2 py-1 text-[11px]" />
+                <div class="flex gap-1">
+                  <input id="sceneAnchorTimeWeather" type="text" value="${escapeHtml(anchor.timeWeather)}" placeholder="Horário/Clima (ex.: Noite chuvosa)" class="input-parchment flex-1 min-w-0 rounded px-2 py-1 text-[11px]" />
+                  <button type="button" onclick="applyExploreClockToSceneInput()" class="btn-bronze px-1.5 py-1 rounded text-[10px] shrink-0" title="Sincronizar com o relógio de exploração">🕒</button>
+                </div>
                 <input id="sceneAnchorPresent" type="text" value="${escapeHtml(anchor.present)}" placeholder="Presentes (ex.: Darian, Sargento Miller)" class="input-parchment w-full rounded px-2 py-1 text-[11px]" />
               </div>
               <textarea id="sceneAnchorFacts" rows="2" placeholder="Fatos imutáveis da cena (ex.: Mordent, não Baróvia; porta trancada por dentro; 2 perfurações sem sangue)..." class="input-parchment w-full rounded p-1.5 text-[11px] leading-snug">${escapeHtml(anchor.canonicalFacts)}</textarea>
@@ -6467,13 +7406,33 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
                 <button type="button" onclick="openAdventureBlueprintSpoilerModal()" class="btn-bronze px-2 py-0.5 rounded text-[10px]" title="Ver/editar trama secreta (contém spoilers)">👁 Ver (Spoiler)</button>
               </div>
             ` : ''}
+            ${showModStateLink ? `
+              <div class="pt-1.5 border-t border-sepia-300/80 flex items-center justify-between gap-2 text-[10px]">
+                <span class="text-tsrblue-800 font-semibold">📋 Estado do Módulo (${modChangeCount} registro${modChangeCount === 1 ? '' : 's'}${getCurrentStrictModuleMode() ? ' • 🔒 Estrito' : ''})</span>
+                <button type="button" onclick="openModuleStateModal()" class="btn-bronze px-2 py-0.5 rounded text-[10px]">Editar</button>
+              </div>
+            ` : ''}
+            ${activeClocks.length ? `
+              <div class="pt-1.5 border-t border-sepia-300/80 space-y-1 text-[10px]">
+                <div class="flex items-center justify-between">
+                  <span class="text-amber-900 font-bold">⏳ Relógios de Ameaça (${activeClocks.length})</span>
+                  <button type="button" onclick="openThreatClockModal(-1)" class="text-crimson-700 hover:underline font-semibold">+ Frente</button>
+                </div>
+                ${activeClocks.map((clk) => `
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="truncate">${escapeHtml(clk.secret ? '🔒 Ameaça nos bastidores' : clk.title)}</span>
+                    <span class="shrink-0 font-bold ${clk.current >= clk.max ? 'text-crimson-800' : 'text-amber-900'}">${clk.current}/${clk.max}</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
           </div>
 
           <!-- Relógio de Exploração -->
           <div class="bg-parchment-50 border border-sepia-400 rounded p-2.5 flex flex-wrap items-center justify-between gap-2">
             <div>
               <div class="font-display font-bold text-crimson-800 uppercase text-[11px]">⏳ Relógio de Exploração</div>
-              <div class="text-sm font-bold text-sepia-900">Dia ${exp.day} • ${hh}:${mm} <span class="text-[10px] font-normal text-sepia-600">(${exp.turns} turnos de 10 min)</span></div>
+              <div class="text-sm font-bold text-sepia-900">Dia ${exp.day} • ${hh}:${mm} <span class="text-tsrblue-800 font-semibold text-xs">(${escapeHtml(getExploreTimePeriodLabel(exp.hour))})</span> <span class="text-[10px] font-normal text-sepia-600">(${exp.turns} turnos)</span></div>
             </div>
             <div class="flex items-center gap-1">
               <button type="button" onclick="advanceExploreTurns(1)" class="btn-crimson px-2.5 py-1 rounded text-[11px]">⏭ +1 Turno (10m)</button>
@@ -6568,25 +7527,12 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
     }
 
     async function advanceExploreTurns(deltaTurns = 1) {
-      const exp = getPartyExploreData();
-      const prevTotalMins = (exp.day - 1) * 1440 + exp.hour * 60 + (exp.turns % 6) * 10;
-      const nextTotalMins = prevTotalMins + deltaTurns * 10;
-      exp.day = Math.floor(nextTotalMins / 1440) + 1;
-      const dayMins = nextTotalMins % 1440;
-      exp.hour = Math.floor(dayMins / 60);
-      exp.turns += deltaTurns;
-
-      const extinguished = [];
-      exp.lights = exp.lights.map(l => ({ ...l, turnsLeft: l.turnsLeft - deltaTurns })).filter(l => {
-        if (l.turnsLeft <= 0) { extinguished.push(`${l.name}${l.holder ? ` (${l.holder})` : ''}`); return false; }
-        return true;
-      });
-      await savePartyExploreData(exp);
+      const { nextStamp, extinguished } = await advanceExploreMinutes(deltaTurns * 10, { syncAnchor: true });
       openPartyExploreModal();
       if (extinguished.length) {
-        showToast(`🌑 Fonte(s) de luz apagaram: ${extinguished.join(', ')}!`, true);
+        showToast(`🌑 Fonte(s) de luz apagaram (${nextStamp.fullLabel}): ${extinguished.join(', ')}!`, true);
       } else {
-        showToast(`⏳ +${deltaTurns} turno(s) de exploração (${deltaTurns * 10} min).`);
+        showToast(`⏳ +${deltaTurns} turno(s) → ${nextStamp.fullLabel}.`);
       }
     }
 
@@ -8747,14 +9693,14 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
           <p class="text-sepia-800">Escolha o tipo de descanso conforme as regras oficiais do <strong>Livro do Jogador AD&amp;D 2E</strong>:</p>
           <div class="space-y-1.5">
             <label class="flex items-start gap-2 bg-parchment-50 border border-sepia-400 rounded p-2 cursor-pointer">
-              <input type="radio" name="restType" value="normal" checked class="mt-0.5 accent-red-800" />
+              <input type="radio" name="restType" value="normal" checked onchange="updateRestTimePreview()" class="mt-0.5 accent-red-800" />
               <div>
                 <div class="font-bold text-crimson-800">🌙 Descanso Padrão (8h / Viagem) — +1 PV/dia</div>
                 <div class="text-[10px] text-sepia-700">${normalDesc}</div>
               </div>
             </label>
             <label class="flex items-start gap-2 bg-parchment-50 border border-sepia-400 rounded p-2 cursor-pointer">
-              <input type="radio" name="restType" value="complete" class="mt-0.5 accent-red-800" />
+              <input type="radio" name="restType" value="complete" onchange="updateRestTimePreview()" class="mt-0.5 accent-red-800" />
               <div>
                 <div class="font-bold text-tsrblue-800">🛏 Repouso Absoluto (24h em cama) — +3 PV/dia</div>
                 <div class="text-[10px] text-sepia-700">Sem esforços ou combates; ideal em estalagens, templos ou acampamento seguro.</div>
@@ -8763,11 +9709,23 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
           </div>
           <div class="grid grid-cols-12 gap-2 items-center">
             <label class="col-span-5 text-sepia-800 font-bold">Dias de descanso:</label>
-            <input id="restDaysInput" type="number" min="1" max="14" value="1" class="col-span-3 input-parchment rounded px-2 py-1 text-center font-bold" />
+            <input id="restDaysInput" type="number" min="1" max="14" value="1" oninput="updateRestTimePreview()" onchange="updateRestTimePreview()" class="col-span-3 input-parchment rounded px-2 py-1 text-center font-bold" />
             <label class="col-span-4 flex items-center gap-1 text-[10.5px] cursor-pointer" title="+1 PV/dia adicional por cuidados médicos (Perícia Cura / Herbalismo)">
               <input id="restHealCareChk" type="checkbox" ${hasHealingProf ? 'checked' : ''} class="accent-blue-800" />
               <span>+1 PV/d Cura</span>
             </label>
+          </div>
+          <div class="bg-tsrblue-100/55 border border-tsrblue-700/40 rounded p-2 space-y-1 text-[10.5px]">
+            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-tsrblue-800">
+              <input id="restSyncClockChk" type="checkbox" checked onchange="updateRestTimePreview()" class="accent-blue-800" />
+              <span>🕒 Avançar relógio de exploração e sincronizar horário da cena</span>
+            </label>
+            <div id="restTimePreview" class="text-sepia-800 pl-5"></div>
+            ${getCurrentThreatClocks().some(ck => ck.advanceOnRest !== false && ck.current < ck.max) ? `
+            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-amber-900 pt-1 border-t border-tsrblue-700/20">
+              <input id="restAdvanceThreatsChk" type="checkbox" checked class="accent-red-800" />
+              <span>⏳ Avançar Relógios de Ameaça ativos (+1/dia de descanso)</span>
+            </label>` : ''}
           </div>
         </div>
       `;
@@ -8777,12 +9735,33 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
         `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
          <button type="button" onclick="confirmRestAndMemorize()" class="btn-tsrblue px-4 py-1.5 rounded text-xs font-display uppercase">🌙 Confirmar Descanso</button>`
       );
+      updateRestTimePreview();
     }
 
-    function confirmRestAndMemorize() {
+    function updateRestTimePreview() {
+      const el = document.getElementById('restTimePreview');
+      if (!el) return;
+      const syncOn = Boolean(document.getElementById('restSyncClockChk')?.checked);
+      if (!syncOn) {
+        el.textContent = 'Relógio de exploração não será alterado neste descanso.';
+        return;
+      }
+      const mode = document.querySelector('input[name="restType"]:checked')?.value || 'normal';
+      const days = Math.max(1, Math.min(14, parseInt(document.getElementById('restDaysInput')?.value, 10) || 1));
+      const deltaMins = computeRestMinutes(mode, days);
+      const curExp = getPartyExploreData();
+      const prevStamp = buildExploreClockStamp(curExp);
+      const proj = projectExploreClock(curExp, deltaMins);
+      const nextStamp = buildExploreClockStamp(proj);
+      const lightsWillEnd = curExp.lights.filter(l => (l.turnsLeft - proj.deltaTurns) <= 0).map(l => l.name);
+      el.innerHTML = `${escapeHtml(prevStamp.fullLabel)} → <strong>${escapeHtml(nextStamp.fullLabel)}</strong> (+${escapeHtml(formatDurationPt(deltaMins))})${lightsWillEnd.length ? `<br/><span class="text-crimson-800">🌑 Apaga: ${escapeHtml(lightsWillEnd.join(', '))}</span>` : ''}`;
+    }
+
+    async function confirmRestAndMemorize() {
       const mode = document.querySelector('input[name="restType"]:checked')?.value || 'normal';
       const days = Math.max(1, Math.min(14, parseInt(document.getElementById('restDaysInput')?.value, 10) || 1));
       const careBonus = document.getElementById('restHealCareChk')?.checked ? 1 : 0;
+      const syncClock = Boolean(document.getElementById('restSyncClockChk')?.checked);
       const perDay = (mode === 'complete' ? 3 : 1) + careBonus;
       const totalHeal = days * perDay;
 
@@ -8798,6 +9777,24 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
       updateHpStatusUI();
       renderSpells();
       saveState();
+
+      let clockNote = '';
+      if (syncClock) {
+        const deltaMins = computeRestMinutes(mode, days);
+        const { nextStamp, extinguished } = await advanceExploreMinutes(deltaMins, { syncAnchor: true });
+        clockNote = ` → ${nextStamp.fullLabel}${extinguished.length ? ` | 🌑 Luz(es) apagaram: ${extinguished.join(', ')}` : ''}`;
+      }
+      const advThreatsChk = document.getElementById('restAdvanceThreatsChk');
+      let threatNote = '';
+      if (advThreatsChk && advThreatsChk.checked) {
+        const { advanced, triggered } = await advanceThreatClocksOnRest(days);
+        if (advanced.length) {
+          threatNote = ` | ⏳ Frentes: ${advanced.join(', ')}`;
+        }
+        if (triggered.length) {
+          showToast(`🔥 Ameaça atingiu o clímax durante o descanso: ${triggered.join(', ')}!`, true);
+        }
+      }
       closeModal();
 
       const lbl = mode === 'complete' ? 'Repouso Absoluto' : 'Descanso Padrão';
@@ -8806,7 +9803,7 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
       if (isCaster) restoredParts.push('magias memorizadas restauradas');
       if (isPaladin) restoredParts.push('Imposição de Mãos restaurada');
       const restoredStr = restoredParts.length ? `${restoredParts.join(' e ')}; ` : '';
-      appendSystemMessage(`🌙 ${lbl} (${days} dia${days > 1 ? 's' : ''}${careBonus ? ' + cuidados médicos' : ''}): ${restoredStr}+${healed} PV (PV ${c.hp}/${c.hpMax}).`);
+      appendSystemMessage(`🌙 ${lbl} (${days} dia${days > 1 ? 's' : ''}${careBonus ? ' + cuidados médicos' : ''}${clockNote}${threatNote}): ${restoredStr}+${healed} PV (PV ${c.hp}/${c.hpMax}).`);
     }
 
     function adjustConsumable(key, delta) {
@@ -11278,7 +12275,169 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
       return chunks;
     }
 
-    function extractLocalModuleMap(chunks, fileName, pages) {
+    function diagnoseDocumentText(rawText, pageCount, isPdf) {
+      const stripped = String(rawText || '').replace(/\[Pág\.\s*\d+\]/g, '').replace(/\s+/g, ' ').trim();
+      const charCount = stripped.length;
+      const pages = Math.max(1, parseInt(pageCount, 10) || 1);
+      const avgCharsPerPage = Math.round(charCount / pages);
+      const ocrSuspect = Boolean(isPdf && (charCount < 150 || (pages >= 2 && avgCharsPerPage < 80)));
+      return { charCount, avgCharsPerPage, ocrSuspect };
+    }
+
+    function extractRoomIndex(chunks) {
+      if (!Array.isArray(chunks) || !chunks.length) return [];
+      const bestByKey = new Map();
+      const xrefRe = /\b(?:see(?:\s+also)?|refer\s+to|leads?\s+to|go(?:es)?\s+to|from|to|in|into|veja(?:\s+tambem)?|leva\s+a|para\s+a|para\s+o|na|no|da|do)\s*$/i;
+      const p1 = /\b(Area|Área|Room|Sala|Chamber|Câmara|Camara|Encounter|Encontro|Location|Local|Level|Nível|Nivel)\s+([A-Z]{0,2}\d{1,3}[a-z]?)(?:(?:\s*[:\-–—)]\s*|\s*\.\s+(?!(?:Area|Área|Room|Sala|Chamber|Câmara|Camara|Encounter|Encontro|Location|Local|Level|Nível|Nivel)\b))([A-ZÀ-Ú][A-Za-zÀ-ú0-9'’\- ]{2,44}))?/gi;
+      const p2 = /(?:^|\[Pág\.\s*\d+\]\s*|[.!?;]\s+)([A-Z]{1,2}\d{1,3}[a-z]?|\d{1,3}[a-z]?)\s*[.)]\s+([A-ZÀ-Ú][A-Za-zÀ-ú0-9'’\-]{2,}(?:\s+[A-Za-zÀ-ú0-9'’\-]{1,20}){0,4})(?=\s*[:.\-–—(]|\s*$)/g;
+      const pageRe = /\[Pág\.\s*(\d+)\]/g;
+      const badTitleStartRe = /^(?:See|Page|Table|Chapter|Note|Pág|Pag|Veja|Area|Área|Room|Sala|Chamber|Câmara|Encounter|Encontro)\b/i;
+
+      for (let i = 0; i < chunks.length; i++) {
+        const txt = String(chunks[i]?.text || '');
+        if (!txt) continue;
+
+        const pages = [];
+        pageRe.lastIndex = 0;
+        let pm;
+        while ((pm = pageRe.exec(txt)) !== null) {
+          pages.push({ pos: pm.index, num: parseInt(pm[1], 10) || 1 });
+        }
+        const pageAt = (pos) => {
+          let pg = null;
+          for (const p of pages) {
+            if (p.pos <= pos) pg = p.num;
+            else break;
+          }
+          return pg;
+        };
+
+        p1.lastIndex = 0;
+        let m;
+        while ((m = p1.exec(txt)) !== null) {
+          const kw = m[1].trim();
+          const codeRaw = m[2].trim();
+          if (/^\d+$/.test(codeRaw)) {
+            const num = parseInt(codeRaw, 10);
+            if (num === 0 || num > 300) continue;
+          }
+          let title = (m[3] || '').trim().replace(/\s+(?:The|This|A|An|In|On|At|Um|Uma|O|Esta|Este)$/i, '').trim();
+          if (title && badTitleStartRe.test(title)) title = '';
+          const before = txt.slice(Math.max(0, m.index - 24), m.index);
+          const isXref = xrefRe.test(normalizeText(before));
+          if (isXref && !title) continue;
+
+          const codeNorm = codeRaw.toUpperCase();
+          const kwNorm = normalizeText(kw);
+          const ns = (kwNorm === 'level' || kwNorm === 'nivel') ? 'lvl' : ((kwNorm === 'encounter' || kwNorm === 'encontro') ? 'enc' : 'area');
+          const key = `${ns}:${codeNorm}`;
+          const score = (title ? 4 : 1) + (isXref ? 0 : 2);
+          const label = `${kw} ${codeRaw}${title ? `: ${title}` : ''}`.slice(0, 72);
+          const prev = bestByKey.get(key);
+          if (!prev || score > prev.score) {
+            bestByKey.set(key, { key, ns, code: codeNorm, label, title, chunkIdx: i, page: pageAt(m.index), score });
+          }
+        }
+
+        p2.lastIndex = 0;
+        while ((m = p2.exec(txt)) !== null) {
+          const codeRaw = m[1].trim();
+          const title = (m[2] || '').trim();
+          if (/^\d+$/.test(codeRaw)) {
+            const num = parseInt(codeRaw, 10);
+            if (num === 0 || num > 250) continue;
+          }
+          if (title.length < 3 || badTitleStartRe.test(title)) continue;
+          const codeNorm = codeRaw.toUpperCase();
+          const key = `area:${codeNorm}`;
+          const score = 5;
+          const label = `Área ${codeRaw}: ${title}`.slice(0, 72);
+          const prev = bestByKey.get(key);
+          if (!prev || score > prev.score) {
+            bestByKey.set(key, { key, ns: 'area', code: codeNorm, label, title, chunkIdx: i, page: pageAt(m.index), score });
+          }
+        }
+      }
+
+      return Array.from(bestByKey.values())
+        .sort((a, b) => (a.chunkIdx !== b.chunkIdx ? a.chunkIdx - b.chunkIdx : a.code.localeCompare(b.code)))
+        .slice(0, 240)
+        .map(({ key, ns, code, label, title, chunkIdx, page }) => ({ key, ns, code, label, title, chunkIdx, page }));
+    }
+
+    function extractQueryRoomTargets(text) {
+      const raw = String(text || '').trim();
+      if (!raw) return { keys: new Set(), codes: new Set() };
+      const keys = new Set();
+      const codes = new Set();
+
+      const explicitRe = /\b(area|área|room|sala|chamber|câmara|camara|encounter|encontro|location|local|level|nível|nivel)\s*#?\s*([A-Z]{0,2}\d{1,3}[a-z]?)\b/gi;
+      let m;
+      while ((m = explicitRe.exec(raw)) !== null) {
+        const kw = normalizeText(m[1]);
+        const code = m[2].toUpperCase();
+        const ns = (kw === 'level' || kw === 'nivel') ? 'lvl' : ((kw === 'encounter' || kw === 'encontro') ? 'enc' : 'area');
+        keys.add(`${ns}:${code}`);
+        codes.add(code);
+      }
+
+      const alphaNumRe = /\b([A-Z]{1,2}\d{1,3}[a-z]?|\d{1,3}[a-z])\b/gi;
+      while ((m = alphaNumRe.exec(raw)) !== null) {
+        const token = m[1].toUpperCase();
+        if (/^(?:D4|D6|D8|D10|D12|D20|D100|1D\d+|2D\d+|3D\d+|2E|5E|PV|CA|XP|PO|PP|PC|PL|PE)$/.test(token)) continue;
+        codes.add(token);
+        keys.add(`area:${token}`);
+      }
+      if (/^\s*#?(\d{1,3})\s*$/.test(raw)) {
+        const c = raw.replace(/[^0-9]/g, '');
+        if (c) {
+          codes.add(c);
+          keys.add(`area:${c}`);
+        }
+      }
+      return { keys, codes };
+    }
+
+    function matchRoomIndexEntries(activeDocs, queryText, focusText = '') {
+      const combined = `${queryText || ''} ${focusText || ''}`.trim();
+      if (!combined) return [];
+      const { keys, codes } = extractQueryRoomTargets(combined);
+      const qTokens = tokenize(combined).filter(t => t.length >= 4);
+      const hits = [];
+      const seen = new Set();
+
+      for (const doc of (activeDocs || [])) {
+        const rIdx = Array.isArray(doc.roomIndex) ? doc.roomIndex : [];
+        if (!rIdx.length) continue;
+        for (const entry of rIdx) {
+          let score = 0;
+          if (keys.has(entry.key)) score += 100;
+          else if (codes.has(entry.code) && entry.ns === 'area') score += 80;
+          else if (codes.has(entry.code)) score += 55;
+
+          if (entry.title && qTokens.length) {
+            const titleNorm = normalizeText(entry.title);
+            let titleHits = 0;
+            for (const qt of qTokens) {
+              if (titleNorm.includes(qt)) titleHits++;
+            }
+            if (titleHits > 0) score += titleHits * 22;
+          }
+
+          if (score >= 44) {
+            const uniq = `${doc.id}:${entry.chunkIdx}`;
+            if (!seen.has(uniq)) {
+              seen.add(uniq);
+              hits.push({ doc, entry, score });
+            }
+          }
+        }
+      }
+      hits.sort((a, b) => b.score - a.score);
+      return hits.slice(0, 4);
+    }
+
+    function extractLocalModuleMap(chunks, fileName, pages, roomIndex = []) {
       if (!chunks || !chunks.length) return '';
       const headingCandidates = [];
       const seenHeadings = new Set();
@@ -11326,8 +12485,12 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
 
       const parts = [`Tomo: ${fileName} (${pages} páginas, ${chunks.length} blocos).`];
       if (headingCandidates.length) parts.push(`Capítulos/Áreas detectados: ${headingCandidates.join(' | ')}`);
+      if (Array.isArray(roomIndex) && roomIndex.length) {
+        const sampleRooms = roomIndex.slice(0, 22).map(r => r.label).join(' | ');
+        parts.push(`Salas/Áreas numeradas indexadas (${roomIndex.length}): ${sampleRooms}`);
+      }
       if (topEntities.length) parts.push(`Locais, facções, monstros e NPCs recorrentes: ${topEntities.join(', ')}`);
-      return parts.join('\n').slice(0, 1500);
+      return parts.join('\n').slice(0, 1650);
     }
 
     async function enrichModuleMapWithAI(doc, silent = true) {
@@ -11428,6 +12591,10 @@ ${sampleText}`
           active: doc.active !== false,
           moduleMap: doc.moduleMap || '',
           mapSource: doc.mapSource || 'local',
+          roomIndex: Array.isArray(doc.roomIndex) ? doc.roomIndex : [],
+          charCount: parseInt(doc.charCount, 10) || 0,
+          avgCharsPerPage: parseInt(doc.avgCharsPerPage, 10) || 0,
+          ocrSuspect: Boolean(doc.ocrSuspect),
           chunksText: doc.chunks.map(c => c.text),
           savedAt: doc.savedAt || Date.now()
         };
@@ -11476,7 +12643,11 @@ ${sampleText}`
             const toks = tokenize(text);
             return { text, tokens: toks, stems: toks.map(stemLight).filter(s => s.length > 3) };
           });
-          const localMap = rec.moduleMap || extractLocalModuleMap(chunks, rec.name, rec.pages || 1);
+          const roomIndex = Array.isArray(rec.roomIndex) ? rec.roomIndex : extractRoomIndex(chunks);
+          const diag = (typeof rec.ocrSuspect === 'boolean')
+            ? { charCount: rec.charCount || 0, avgCharsPerPage: rec.avgCharsPerPage || 0, ocrSuspect: rec.ocrSuspect }
+            : diagnoseDocumentText(rawChunks.join(' '), rec.pages || 1, String(rec.name || '').toLowerCase().endsWith('.pdf'));
+          const localMap = rec.moduleMap || extractLocalModuleMap(chunks, rec.name, rec.pages || 1, roomIndex);
           restored.push({
             id: String(rec.id),
             name: rec.name,
@@ -11484,6 +12655,10 @@ ${sampleText}`
             active: rec.active !== false,
             moduleMap: localMap,
             mapSource: rec.mapSource || 'local',
+            roomIndex,
+            charCount: diag.charCount,
+            avgCharsPerPage: diag.avgCharsPerPage,
+            ocrSuspect: diag.ocrSuspect,
             savedAt: rec.savedAt || Date.now(),
             chunks
           });
@@ -11496,7 +12671,7 @@ ${sampleText}`
 
         if (getActiveApiKey()) {
           for (const doc of state.grimoireDocs) {
-            if (doc.active !== false && doc.mapSource !== 'ai') enrichModuleMapWithAI(doc, true);
+            if (doc.active !== false && !doc.ocrSuspect && doc.mapSource !== 'ai') enrichModuleMapWithAI(doc, true);
           }
         }
       } catch (err) {
@@ -11562,9 +12737,14 @@ ${sampleText}`
             pageCount = Math.max(1, Math.ceil(fullText.length / 2500));
           }
 
-          progressEl.textContent = `Gerando índice bilíngue e mapa confidencial de "${file.name}"...`;
+          progressEl.textContent = `Gerando índice bilíngue, salas numeradas e diagnóstico de "${file.name}"...`;
+          const isPdfFile = file.name.toLowerCase().endsWith('.pdf');
+          const diag = diagnoseDocumentText(fullText, pageCount, isPdfFile);
           const chunks = chunkText(fullText);
-          const moduleMap = extractLocalModuleMap(chunks, file.name, pageCount);
+          const roomIndex = diag.ocrSuspect ? [] : extractRoomIndex(chunks);
+          const moduleMap = diag.ocrSuspect
+            ? `AVISO: "${file.name}" parece um PDF escaneado sem texto legível (${diag.avgCharsPerPage} caracteres/página em ${pageCount} págs).`
+            : extractLocalModuleMap(chunks, file.name, pageCount, roomIndex);
           const newDoc = {
             id: `bk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
             name: file.name,
@@ -11572,6 +12752,10 @@ ${sampleText}`
             active: true,
             moduleMap,
             mapSource: 'local',
+            roomIndex,
+            charCount: diag.charCount,
+            avgCharsPerPage: diag.avgCharsPerPage,
+            ocrSuspect: diag.ocrSuspect,
             savedAt: Date.now(),
             chunks
           };
@@ -11579,10 +12763,15 @@ ${sampleText}`
           const saveRes = await saveGrimoireDocToDB(newDoc);
           renderGrimoireList();
 
-          if (saveRes.ok) showToast(`"${file.name}" indexado (${chunks.length} blocos + mapa oculto).`);
-          else showToast(`"${file.name}" carregado nesta sessão (${chunks.length} blocos).`);
+          if (diag.ocrSuspect) {
+            showToast(`⚠️ "${file.name}" parece PDF escaneado sem texto/OCR (~${diag.avgCharsPerPage} carac./pág.). A IA não conseguirá ler o conteúdo real.`, true);
+          } else {
+            const roomNote = roomIndex.length ? ` • ${roomIndex.length} áreas numeradas` : '';
+            if (saveRes.ok) showToast(`"${file.name}" indexado (${chunks.length} blocos${roomNote}).`);
+            else showToast(`"${file.name}" carregado nesta sessão (${chunks.length} blocos${roomNote}).`);
+          }
 
-          if (getActiveApiKey()) enrichModuleMapWithAI(newDoc, true);
+          if (getActiveApiKey() && !diag.ocrSuspect) enrichModuleMapWithAI(newDoc, true);
         } catch (err) {
           console.error(err);
           showToast(`Erro ao ler "${file.name}". Verifique se o PDF não está protegido.`, true);
@@ -11648,8 +12837,17 @@ ${sampleText}`
       const N = allChunks.length || 1;
       const queryEntries = Array.from(weightedTerms.entries());
 
+      const roomBoostMap = new Map();
+      const matchedRooms = matchRoomIndexEntries(activeDocs, queryText, chapterText);
+      for (const mr of matchedRooms) {
+        const k1 = `${mr.doc.id}:${mr.entry.chunkIdx}`;
+        const k2 = `${mr.doc.id}:${mr.entry.chunkIdx + 1}`;
+        roomBoostMap.set(k1, Math.max(roomBoostMap.get(k1) || 0, 18));
+        roomBoostMap.set(k2, Math.max(roomBoostMap.get(k2) || 0, 9));
+      }
+
       const scored = allChunks.map(item => {
-        let score = 0;
+        let score = roomBoostMap.get(`${item.docId}:${item.idx}`) || 0;
         const tfMap = {};
         for (const t of item.chunk.tokens) tfMap[t] = (tfMap[t] || 0) + 1;
         const stemMap = {};
@@ -11874,20 +13072,68 @@ ${sampleText}`
         return { fonte: 'Grimório Local', erro: 'Nenhum livro ou aventura ativo no Grimório.' };
       }
       const focus = String(capituloOuSala || state.currentChapter || getCurrentSceneAnchor().location || '').trim();
-      const chunks = retrieveRelevantGrimoireChunks(String(consulta || ''), focus, 6, 8500);
-      if (!chunks.length) {
+      const combined = [];
+      const seenKeys = new Set();
+      let usedChars = 0;
+      const maxChars = 8500;
+      const maxTotal = 6;
+
+      // 1. Busca determinística no índice de salas/áreas numeradas
+      const exactRooms = matchRoomIndexEntries(activeDocs, String(consulta || ''), focus);
+      const indexedLabels = [];
+      for (const mr of exactRooms) {
+        if (combined.length >= maxTotal) break;
+        const cIdx = mr.entry.chunkIdx;
+        const ch = mr.doc.chunks[cIdx];
+        if (!ch) continue;
+        const k1 = `${mr.doc.id}:${cIdx}`;
+        if (!seenKeys.has(k1) && (usedChars + ch.text.length <= maxChars || !combined.length)) {
+          seenKeys.add(k1);
+          usedChars += ch.text.length;
+          indexedLabels.push(`${mr.entry.label} (${mr.doc.name})`);
+          combined.push({ source: `${mr.doc.name} • ${mr.entry.label}`, text: ch.text });
+        }
+        const nextCh = mr.doc.chunks[cIdx + 1];
+        const k2 = `${mr.doc.id}:${cIdx + 1}`;
+        if (nextCh && combined.length < maxTotal && !seenKeys.has(k2) && usedChars + nextCh.text.length <= maxChars) {
+          seenKeys.add(k2);
+          usedChars += nextCh.text.length;
+          combined.push({ source: `${mr.doc.name} • ${mr.entry.label} (cont.)`, text: nextCh.text });
+        }
+      }
+
+      // 2. Complemento com busca lexical bilíngue (TF-IDF)
+      if (combined.length < maxTotal && usedChars < maxChars - 600) {
+        const tfidfChunks = retrieveRelevantGrimoireChunks(String(consulta || ''), focus, maxTotal, maxChars - usedChars);
+        for (const ch of tfidfChunks) {
+          if (combined.length >= maxTotal) break;
+          if (combined.some(ex => ex.text === ch.text)) continue;
+          if (usedChars + ch.text.length > maxChars && combined.length > 0) break;
+          usedChars += ch.text.length;
+          combined.push(ch);
+        }
+      }
+
+      if (!combined.length) {
         return { fonte: 'Grimório Local', consulta, capitulo_ou_sala: focus, trechos: [], aviso: 'Nenhum trecho correspondente encontrado.' };
       }
-      return {
+
+      const modChanges = getCurrentModuleChanges();
+      const resp = {
         fonte: 'Grimório PDF Local (Confidencial — narre em PT-BR sem revelar spoilers)',
         consulta,
         capitulo_ou_sala: focus,
-        trechos: chunks.map((ch, idx) => ({
+        areas_indexadas_encontradas: indexedLabels.length ? indexedLabels : undefined,
+        trechos: combined.map((ch, idx) => ({
           indice: idx + 1,
           livro: ch.source,
           trecho: ch.text
         }))
       };
+      if (modChanges) {
+        resp.alteracoes_ja_ocorridas_que_sobrescrevem_o_livro = modChanges;
+      }
+      return resp;
     }
 
     function setCompendiumStatus(msg, isError = false) {
@@ -16422,7 +17668,7 @@ DIRETRIZES DE NARRAÇÃO, TOM E REGRAS:
    - Perícias Não-Bélicas, Habilidades de Ladrão (%) ou Testes de Atributo (Roll-Under 1d20 <= Alvo ou 1d100 <= %):
      [TESTE: Nome da Perícia, Habilidade de Ladrão ou Atributo | Mod: 0 | Motivo: Descrição curta]
    - BLINDAGEM ESTRITA CONTRA D&D 5E: NUNCA use CD/DC, Vantagem/Desvantagem, rolagem de ataque para Mísseis Mágicos, testes de morte da 5E (3 sucessos/3 falhas) ou descanso curto. Use exclusivamente THAC0, CA descendente (10 a -10), as 5 Jogadas de Proteção oficiais, magia vanciana memorizada, sangramento em PV negativo (0 a -9, morte em -10) e cura natural de 1 PV por dia de descanso completo.
-4. Fidelidade ao Grimório: Se houver trechos do Grimório abaixo, respeite fielmente salas, NPCs, encontros e segredos. Redija com suas próprias palavras preservando 100% dos nomes, pistas e estatísticas essenciais para evitar bloqueios de recitação.
+4. Fidelidade ao Grimório: Se houver trechos do Grimório abaixo, respeite fielmente salas, NPCs, encontros e segredos. Redija com suas próprias palavras preservando 100% dos nomes, pistas e estatísticas essenciais para evitar bloqueios de recitação. Se houver o bloco "ESTADO ATUAL DO MÓDULO (ALTERAÇÕES JÁ OCORRIDAS)", ele SOBRESCREVE o texto original do PDF — NUNCA ressuscite inimigos derrotados, recoloque armadilhas já desarmadas nem duplique tesouros já saqueados.${(activeDocs.length > 0 && getCurrentStrictModuleMode()) ? `\n   - MODO MÓDULO ESTRITO ATIVO (OBRIGATÓRIO): PROIBIDO inventar novas salas, corredores extras, passagens secretas, tesouros mágicos ou NPCs importantes fora do módulo carregado. ANTES de descrever qualquer sala/área numerada, porta recém-aberta ou encontro ainda ausente nos trechos anexados abaixo, CHAME OBRIGATORIAMENTE consultar_grimorio_pdf passando o número/nome da sala ou NPC.` : ''}
 5. Cartões de Handout: Sempre que o personagem encontrar uma carta, decreto, página de grimório, mapa/esboço, diário ou aviso de taverna, apresente-o EXATAMENTE neste bloco:
    [HANDOUT: Título do Documento | Tipo: pergaminho]
    Conteúdo do documento aqui...
@@ -16431,7 +17677,7 @@ DIRETRIZES DE NARRAÇÃO, TOM E REGRAS:
    - Sussurros Secretos (em grupo, quando apenas 1 personagem notar algo oculto, armadilha, presságio ou idioma antigo):
      [SECRETO: NomeDoPersonagem]
      Informação exclusiva que só este personagem percebeu...
-     [/SECRETO]
+     [/SECRETO]${uiPrefs.quickActionChips !== false ? `\n   - Sugestões Rápidas para Celular (SOMENTE fora de combate ativo e quando não houver rolagem obrigatória pendente): ao final da resposta, emita uma única linha no formato [OPCOES: Ação curta 1 | Ação curta 2 | Ação curta 3] com 2 a 3 opções concretas e concisas (4 a 9 palavras cada) coerentes com a cena.` : ''}
 ${state.compendiumConfig?.autoConsult ? `6. Compêndio de Monstros AD&D 2E (completecompendium.com — Sob Demanda): Você tem acesso à ferramenta consultar_monstro_compendio. Chame-a SOMENTE quando um monstro real entrar em cena, combate ou encontro aleatório e você precisar confirmar estatísticas oficiais (CA, THAC0, HD, MV, ataques, ataques especiais, defesas, RM, Moral, XP). Não chame para humanos genéricos nem para monstros já listados em BESTIÁRIO ATIVO NA CENA. Mantenha os números exatos atrás do escudo do Mestre — narre efeitos e ameaças de forma imersiva sem despejar o stat block bruto no chat.` : ''}${activeDocs.length > 0 ? `\n6B. Agente Bibliotecário do Grimório PDF (Sob Demanda): Você tem acesso à ferramenta consultar_grimorio_pdf. Sempre que o personagem entrar em uma sala/área específica, interagir com um NPC/objeto do módulo ou precisar de um detalhe ausente nos trechos anexados abaixo, CHAME consultar_grimorio_pdf com o nome/número da sala ou NPC antes de improvisar.` : ''}
 
 7. XP, TESOUROS E RECOMPENSAS (AD&D 2E — DISTRIBUIÇÃO AUTOMÁTICA):
@@ -16477,6 +17723,16 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
     : String(state.character?.clues || '').trim().slice(0, 1200);
   return cluesTxt ? `\n\nPISTAS, RUMORES & MISSÕES ANOTADAS NO DOSSIÊ (FATOS JÁ CONHECIDOS — NÃO CONTRADIZER):\n${cluesTxt}` : '';
 })()}${(() => {
+  const relNpcs = selectRelevantNpcsForPrompt();
+  if (!relNpcs.length) return '';
+  return '\n\nELENCO RELEVANTE DA CENA (BANCO DE NPCS & FACÇÕES — RESPEITE NOMES, ATITUDES E STATUS; NUNCA RESSUSCITE NPCS MORTOS):\n' +
+    relNpcs.map(n => `- ${n.name} | Papel: ${n.role || 'NPC'} | Local: ${n.location || '?'} | Atitude: ${n.attitude} | Status: ${n.status}${n.note ? ` | Nota: ${n.note}` : ''}`).join('\n');
+})()}${(() => {
+  const clks = getCurrentThreatClocks();
+  if (!clks.length) return '';
+  return '\n\nRELÓGIOS DE AMEAÇA & FRENTES EM ANDAMENTO (BASTIDORES — REFLETA A URGÊNCIA CONFORME OS SEGMENTOS AVANÇAM; SE UM RELÓGIO ESTIVER COMPLETO, MANIFESTE A CONSEQUÊNCIA NA CENA SEM QUEBRAR A IMERSÃO):\n' +
+    clks.map(c => `- ${c.title}: ${c.current}/${c.max}${c.current >= c.max ? ' [COMPLETO — CONSEQUÊNCIA ATIVA!]' : ''}${c.consequence ? ` — ${c.consequence}` : ''}`).join('\n');
+})()}${(() => {
   const bp = getCurrentAdventureBlueprint();
   return bp ? `\n\nDOSSIÊ SECRETO DA AVENTURA (ARQUITETO — CONFIDENCIAL; MANTENHA COERÊNCIA DE TRAMA, LOCAL, NPCS E PISTAS SEM DAR SPOILERS):\n${bp}` : '';
 })()}${(() => {
@@ -16487,7 +17743,10 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
   const lines = [];
   if (exp.marchingOrder.length) lines.push(`- Ordem de Marcha (Frente → Retaguarda): ${exp.marchingOrder.join(' → ')}`);
   if (exp.lights.length) lines.push(`- Fontes de Luz Ativas: ${exp.lights.map(l => `${l.name}${l.holder ? ` (${l.holder})` : ''} [${l.turnsLeft}t]`).join(', ')}`);
-  if (exp.turns > 0 || exp.day > 1) lines.push(`- Tempo de Exploração: Dia ${exp.day}, ${String(exp.hour).padStart(2, '0')}:${String((exp.turns % 6) * 10).padStart(2, '0')}`);
+  if (exp.turns > 0 || exp.day > 1 || exp.hour !== 8 || getCurrentSceneAnchor().timeWeather) {
+    const st = buildExploreClockStamp(exp);
+    lines.push(`- Tempo Unificado (Relógio Oficial): ${st.fullLabel}`);
+  }
   return lines.length ? '\n\nEXPLORAÇÃO & ORDEM DE MARCHA DO GRUPO:\n' + lines.join('\n') : '';
 })()}${(() => {
   const efs = getCurrentActiveEffects();
@@ -16497,7 +17756,10 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
   const tr = getCurrentCombatTracker();
   if (!tr.active || !tr.enemies || !tr.enemies.length) return '';
   return '\n\nRASTREADOR INTERNO DE PV DOS INIMIGOS (CONFIDENCIAL — NUNCA REVELE PV EXATOS AOS JOGADORES; NARRE APENAS FERIMENTOS):\n' + tr.enemies.map(e => `- ${e.name}: PV ${e.hp}/${e.hpMax}${e.ac !== null && e.ac !== undefined ? ` | CA ${e.ac}` : ''}${e.defeated ? ' [DERROTADO]' : ''}`).join('\n');
-})()}${state.hostSecretNote ? `\n\nDIRETRIZ CONFIDENCIAL DO ANFITRIÃO (INCORPORE NA CENA SEM REVELAR QUE É UMA INSTRUÇÃO):\n${state.hostSecretNote}` : ''}${state.pinnedMonsters && state.pinnedMonsters.length > 0 ? `\n\nBESTIÁRIO ATIVO NA CENA (COMPÊNDIO AD&D 2E — USO CONFIDENCIAL DO MESTRE):\n${state.pinnedMonsters.map(m => m.promptText).join('\n\n')}` : ''}${moduleMapsBlock}${grimoireBlock}`;
+})()}${state.hostSecretNote ? `\n\nDIRETRIZ CONFIDENCIAL DO ANFITRIÃO (INCORPORE NA CENA SEM REVELAR QUE É UMA INSTRUÇÃO):\n${state.hostSecretNote}` : ''}${state.pinnedMonsters && state.pinnedMonsters.length > 0 ? `\n\nBESTIÁRIO ATIVO NA CENA (COMPÊNDIO AD&D 2E — USO CONFIDENCIAL DO MESTRE):\n${state.pinnedMonsters.map(m => m.promptText).join('\n\n')}` : ''}${(() => {
+  const mc = getCurrentModuleChanges();
+  return mc ? `\n\nESTADO ATUAL DO MÓDULO / MASMORRA (ALTERAÇÕES JÁ OCORRIDAS — SOBRESCREVE O TEXTO ORIGINAL DO PDF; NÃO RESETE SALAS NEM RESSUSCITE MONSTROS):\n${mc}` : '';
+})()}${moduleMapsBlock}${grimoireBlock}`;
     }
 
     function looksTruncated(text, finishReason) {
@@ -16536,7 +17798,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       return merged.slice(-maxMsgs);
     }
 
-    async function sendToKeeper(userText, isAutoRoll = false, displayText = null) {
+    async function sendToKeeper(userText, isAutoRoll = false, displayText = null, extraOpts = {}) {
       if (!userText.trim()) return;
       if (isOnlineMode()) {
         await queuePlayerAction(userText, isAutoRoll, displayText);
@@ -16582,6 +17844,11 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           lastHist.parts[0].text = alreadyEndedWithUserText
             ? lastHist.parts[0].text + combatDirective
             : promptToModel;
+        }
+
+        const soloCorrectionBlock = buildEphemeralCorrectionBlock(extraOpts?.correctionNote);
+        if (soloCorrectionBlock && historyContents.length && historyContents[historyContents.length - 1].role === 'user') {
+          historyContents[historyContents.length - 1].parts[0].text += soloCorrectionBlock;
         }
 
         const systemPrompt = buildSystemPrompt(chunks);
@@ -17291,6 +18558,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       renderGrimoireList();
       renderCompendiumPanel();
       renderSavedHandouts();
+      renderCampaignNpcsList();
+      renderThreatClocksList();
       renderActiveEffectsBar();
       renderQuickMacrosBar();
       renderChat();
@@ -17906,6 +19175,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
     }
 
     function renderGrimoireList() {
+      updateGrimoireControlsUI();
       const list = document.getElementById('grimoireList');
       const badge = document.getElementById('grimoireActiveBadge');
       if (!state.grimoireDocs.length) {
@@ -17930,16 +19200,22 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         const toggleCls = isActive
           ? 'bg-moss-100 border-moss-700 text-moss-800'
           : 'bg-parchment-200 border-sepia-400 text-sepia-600';
-        const mapLabel = doc.mapSource === 'ai' ? 'Mapa IA ✓' : 'Mapa Local ✓';
+        const mapLabel = doc.ocrSuspect ? 'Sem OCR ⚠️' : (doc.mapSource === 'ai' ? 'Mapa IA ✓' : 'Mapa Local ✓');
+        const roomCount = Array.isArray(doc.roomIndex) ? doc.roomIndex.length : 0;
+        const roomBadge = roomCount > 0 ? ` • <span class="text-moss-700 font-semibold" title="Salas/áreas numeradas indexadas deterministicamente (ocultas contra spoilers)">🗺 ${roomCount} áreas</span>` : '';
+        const ocrWarnHtml = doc.ocrSuspect
+          ? `<div class="bg-amber-100 border border-amber-700/50 text-amber-900 rounded px-2 py-1 text-[10px] leading-snug">⚠️ <strong>PDF escaneado / texto insuficiente</strong> (~${doc.avgCharsPerPage || 0} carac./pág.). O Mestre não conseguirá ler o texto real — converta com OCR ou carregue versão com texto selecionável.</div>`
+          : '';
         return `
           <div class="border ${borderCls} rounded p-2 space-y-1.5 text-xs transition">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="font-semibold ${isActive ? 'text-sepia-900' : 'text-sepia-600'} truncate" title="${escapeHtml(doc.name)}">📖 ${escapeHtml(doc.name)}</div>
-                <div class="text-[10px] text-sepia-600">${doc.pages} págs • ${doc.chunks.length} blocos • <span class="text-tsrblue-700 font-semibold">${mapLabel}</span></div>
+                <div class="text-[10px] text-sepia-600">${doc.pages} págs • ${doc.chunks.length} blocos • <span class="${doc.ocrSuspect ? 'text-crimson-800' : 'text-tsrblue-700'} font-semibold">${mapLabel}</span>${roomBadge}</div>
               </div>
               <button onclick="removeGrimoireDoc(${idx})" class="text-sepia-500 hover:text-crimson-700 px-1 shrink-0" title="Remover tomo">✕</button>
             </div>
+            ${ocrWarnHtml}
             <div class="flex items-center justify-between gap-1.5 pt-0.5">
               <button type="button" onclick="toggleGrimoireDocActive(${idx})" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded border transition ${toggleCls}">
                 ${isActive ? '● ATIVO NA BUSCA' : '○ PAUSADO'}
@@ -18147,7 +19423,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       });
 
       // 2. Handouts sem fechamento
-      const handoutUnclosedRegex = /\[HANDOUT:\s*([^|\]]+?)(?:\s*\|\s*(?:Tipo:\s*)?([^\]]+))?\s*\]\s*\n([\s\S]+?)(?=\n\s*\[(?:COMBATE|ATAQUE|PROTECAO|PROTEÇÃO|TESTE|INICIATIVA|HANDOUT):|$)/gi;
+      const handoutUnclosedRegex = /\[HANDOUT:\s*([^|\]]+?)(?:\s*\|\s*(?:Tipo:\s*)?([^\]]+))?\s*\]\s*\n([\s\S]+?)(?=\n\s*\[(?:COMBATE|ATAQUE|PROTECAO|PROTEÇÃO|TESTE|INICIATIVA|HANDOUT|OPCOES|OPÇÕES):|$)/gi;
       cleanText = cleanText.replace(handoutUnclosedRegex, (fullMatch, rawTitle, rawKind, body) => {
         const title = (rawTitle || 'Pergaminho Encontrado').trim();
         const secondPart = (rawKind || '').trim();
@@ -18250,6 +19526,16 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         return '';
       });
 
+      // [OPCOES: Ação 1 | Ação 2 | Ação 3] (Sugestões rápidas desligáveis)
+      const suggestions = [];
+      cleanText = cleanText.replace(/\[OP[CÇ][OÕ]ES:\s*([^\]]+)\]/gi, (_, inner) => {
+        const parts = String(inner || '').split('|').map(s => s.replace(/^[-•*\d.)\s]+/, '').trim()).filter(s => s.length >= 3);
+        for (const p of parts) {
+          if (suggestions.length < 3) suggestions.push(p.slice(0, 110));
+        }
+        return '';
+      });
+
       // Rede de segurança: se a IA pediu uma Jogada de Proteção em texto corrido sem emitir [PROTECAO:...], cria botão clicável
       if (!actions.some(a => a.type === 'PROTECAO')) {
         const jpAsk = cleanText.match(/(?:fa[çc]a|role|realize|efetue|jogue)\s+(?:uma?\s+)?(?:jogada\s+de\s+prote[çc][ãa]o|teste\s+de\s+prote[çc][ãa]o|salvaguarda|jp)\b([^.!?\n]{0,140})/i);
@@ -18280,7 +19566,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         }
       }
 
-      return { cleanText: cleanText.trim(), actions, handouts, combatTag, secrets };
+      return { cleanText: cleanText.trim(), actions, handouts, combatTag, secrets, suggestions };
     }
 
     function triggerDMAttack(weaponName, ca, mod) {
@@ -18555,6 +19841,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       }
 
       renderedHandoutsCache = {};
+      renderedGuardWarningsCache = {};
+      renderedSuggestionsCache = {};
       const loadOlderBtnHtml = (isOnlineMode() && mpState.messagesHasMore && !normQ)
         ? `<div class="text-center pb-1 no-print">
              <button type="button" onclick="loadOlderRoomMessages()" ${mpState.messagesLoadingOlder ? 'disabled' : ''} class="btn-bronze text-[11px] font-mono px-3 py-1 rounded">
@@ -18589,7 +19877,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         }
 
         if (msg.role === 'model') {
-          const { cleanText, actions, handouts, secrets } = parseDMMessage(msg.text);
+          const { cleanText, actions, handouts, secrets, suggestions } = parseDMMessage(msg.text);
           const myCharNorm = normalizeText(state.character.name);
           const isHostUser = isCurrentUserHost();
           const evaluatedSecrets = (secrets || []).map(sec => {
@@ -18672,6 +19960,34 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
 
           const isLastModel = msgIdx === state.messages.length - 1;
           const isHumanMsg = Boolean(msg.isHumanDm);
+          const guardWarnings = (!isHumanMsg && !msg.guardDismissed)
+            ? runGuardrailChecks(msg, cleanText, handouts, actions)
+            : [];
+          renderedGuardWarningsCache[msgIdx] = guardWarnings;
+          const guardWarningHtml = renderGuardWarningHtml(guardWarnings, msgIdx, isLastModel);
+          const showSuggestionChips = Boolean(
+            isLastModel && !isHumanMsg && uiPrefs.quickActionChips !== false &&
+            Array.isArray(suggestions) && suggestions.length > 0 &&
+            !(msg.combatData && msgIdx === lastCombatMsgIdx && combatIsCurrentlyActive) &&
+            !actionBtns
+          );
+          const suggestionChipsHtml = showSuggestionChips
+            ? `<div class="no-print mt-2.5 pt-2 border-t border-sepia-300/70 space-y-1.5 font-mono">
+                 <div class="flex items-center justify-between text-[9.5px] text-sepia-600">
+                   <span class="font-bold uppercase tracking-wider text-tsrblue-800">💡 Sugestões Rápidas (toque para preencher ou ➤ enviar)</span>
+                   <button type="button" onclick="toggleQuickActionChipsPref()" class="hover:text-crimson-700 underline" title="Desativar sugestões rápidas (pode reativar em Aa ou na barra de macros)">Ocultar</button>
+                 </div>
+                 <div class="flex flex-wrap gap-1.5">
+                   ${suggestions.map((sug, sIdx) => {
+                     renderedSuggestionsCache[`${msgIdx}_${sIdx}`] = sug;
+                     return `<div class="inline-flex items-stretch rounded border border-tsrblue-700/45 bg-tsrblue-100/55 overflow-hidden max-w-full">
+                       <button type="button" onclick="pickQuickActionSuggestion('${msgIdx}_${sIdx}', false)" class="px-2 py-1 text-[11px] text-left text-sepia-900 hover:bg-tsrblue-100 transition leading-snug" title="Inserir na caixa de ação para editar ou complementar">${escapeHtml(sug)}</button>
+                       <button type="button" onclick="pickQuickActionSuggestion('${msgIdx}_${sIdx}', true)" class="px-1.5 py-1 text-[10.5px] bg-tsrblue-700 text-parchment-50 hover:brightness-110 transition font-bold shrink-0" title="Enviar esta ação agora">➤</button>
+                     </div>`;
+                   }).join('')}
+                 </div>
+               </div>`
+            : '';
           const showContinueBar = !isHumanMsg && Boolean(msg.truncated || (msg.finishReason && msg.finishReason !== 'STOP') || hasUnclosedHandout(msg.text));
           const reasonLabel = msg.finishReason && msg.finishReason !== 'STOP' ? ` (${escapeHtml(msg.finishReason)})` : '';
           const continueBarHtml = isHumanMsg
@@ -18684,6 +20000,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
                 : (isLastModel
                     ? `<div class="mt-2 pt-1.5 border-t border-sepia-300/50 flex flex-wrap items-center justify-end gap-2.5 font-mono">
                         ${(!isOnlineMode() || isCurrentUserHost()) ? `<button type="button" onclick="undoLastTurn(${msgIdx})" class="text-[10px] text-sepia-600 hover:text-crimson-700 transition" title="Desfaz este turno e restaura o estado anterior">↩ Desfazer</button>` : ''}
+                        ${(!isOnlineMode() || isCurrentUserHost()) ? `<button type="button" onclick="openFixSlipModal(${msgIdx})" class="text-[10px] text-amber-800 hover:text-crimson-800 hover:underline font-semibold transition" title="Apontar deslize de local, nome, NPC ou regra, atualizar a Âncora Canônica e reescrever sem poluir a Crônica com 'em off'">🛠 Corrigir Deslize</button>` : ''}
                         ${(!isOnlineMode() || isCurrentUserHost()) ? `<button type="button" onclick="regenerateLastKeeperMessage(${msgIdx})" class="text-[10px] text-tsrblue-700 hover:underline transition" title="Descarta esta resposta e pede uma nova ao Mestre IA">🔄 Refazer</button>` : ''}
                         <button type="button" onclick="continueKeeperMessage(${msgIdx})" class="text-[10px] text-sepia-600 hover:text-crimson-700 transition">↻ Continuar se cortou</button>
                       </div>`
@@ -18717,6 +20034,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
                 ${msg.combatData ? renderCombatPanelHtml(msg, msgIdx, msgIdx === lastCombatMsgIdx && combatIsCurrentlyActive) : ''}
                 ${actionBtns ? `<div class="mt-3 pt-2.5 border-t border-sepia-400/60 space-y-2"><div class="text-[10px] font-display uppercase tracking-wider text-crimson-800 font-bold">Rolagem Solicitada pelo Mestre</div><div class="flex flex-col sm:flex-row sm:flex-wrap gap-2">${actionBtns}</div></div>` : ''}
                 ${renderScribeUpdatesHtml(msg, msgIdx)}
+                ${guardWarningHtml}
+                ${suggestionChipsHtml}
                 ${continueBarHtml}
               </div>
             </div>
@@ -19501,28 +20820,80 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       return pool[0];
     }
 
-    function filterLocationsByDirectives(locations, directives) {
-      if (!Array.isArray(locations) || locations.length <= 1) return locations || [];
-      const normDir = normalizeText(directives || '');
-      if (!normDir) return locations;
+    const DIRECTIVE_IGNORED_WORDS = new Set([
+      'seja','sejam','usar','use','tenha','pode','passar','envolver','envolvendo','incluir','incluindo',
+      'colocar','coloque','foco','focar','plano','regiao','dominio','lugar','local','cidade','mundo',
+      'cenario','aventura','criatura','criaturas','monstro','monstros','inimigo','inimigos','cena','cenas',
+      'trama','historia','campanha','algo','nada','tudo','outro','outra','outros','outras','tipo','tipos',
+      'citar','cite','mencionar','mencione','apareca','aparecam','ter','haver','fazer'
+    ]);
 
-      const excludedTerms = new Set();
-      const negRe = /\b(?:nao\s+(?:seja|sejam|use|usar|ter|tenha|pode|em|na|no|passar\s+em)|fora\s+d[eoa]s?|sem|exceto|evite|evitar|proibido|nunca|menos)\s+([a-z0-9-]+(?:\s+[a-z0-9-]+){0,2})/gi;
-      let m;
-      while ((m = negRe.exec(normDir)) !== null) {
-        const phrase = m[1] || '';
-        for (const w of phrase.split(/\s+/)) {
-          if (w.length >= 4 && !PT_STOPWORDS.has(w) && !/^(?:seja|sejam|plano|regiao|dominio|lugar|local|cidade|mundo|cenario|aventura|criatura|criaturas|monstro|monstros|inimigo|inimigos)$/.test(w)) {
-            excludedTerms.add(w);
+    function buildDirectiveWordPattern(rawWord) {
+      const w = String(rawWord || '').toLowerCase();
+      const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (w.endsWith('oes') && w.length >= 5) return `${esc(w.slice(0, -3))}(?:ao|oes|ona?s?)`;
+      if (w.endsWith('aes') && w.length >= 5) return `${esc(w.slice(0, -3))}(?:ao|aes)`;
+      if (w.endsWith('ais') && w.length >= 5) return `${esc(w.slice(0, -3))}(?:al|ais)`;
+      if (w.endsWith('is') && w.length >= 5) return `${esc(w.slice(0, -2))}(?:il|is)`;
+      if (w.endsWith('ns') && w.length >= 5) return `${esc(w.slice(0, -2))}(?:m|n|ns)`;
+      const stem = w.replace(/(?:ian[oa]s?|os|as|es|ia|io|o|a|s)$/, '');
+      if (stem.length >= 4) return `${esc(stem)}[a-z]*`;
+      return `${esc(w)}[a-z]*`;
+    }
+
+    function extractExcludedDirectivePhrases(directives) {
+      const n = normalizeText(directives || '');
+      if (!n) return [];
+      const clauses = n.split(/[.;,!?/]+|\b(?:e\s+(?=(?:envolver|envolvendo|focar|foco|com\s+foco|sem\b|nao\b|evit|proib|nunca\b|fora\b))|mas\b|porem\b)\b/);
+      const negRe = /\b(?:nao\s+(?:seja|sejam|use|usar|ter|tenha|pode|passar\s+em|apareca|aparecam|coloque|inclua|cite|citar|mencione|mencionar|em|na|no)|fora\s+d[eoa]s?|sem|exceto|evite|evitar|proibido|proibida|nunca\s+(?:use|cite|coloque|inclua|mencione)|menos)\s+([^;,.]+)/gi;
+      const phrases = [];
+      const seenKeys = new Set();
+
+      for (const cl of clauses) {
+        negRe.lastIndex = 0;
+        let m;
+        while ((m = negRe.exec(cl)) !== null) {
+          const rawWords = String(m[1] || '').trim().split(/\s+/);
+          const picked = [];
+          for (const rw of rawWords) {
+            const cw = rw.replace(/[^a-z0-9-]/g, '');
+            if (!cw) continue;
+            if (['e','ou','com','para','por','que','onde','mas','nem','de','do','da','em','no','na','dos','das'].includes(cw)) {
+              if (picked.length) break;
+              continue;
+            }
+            if (PT_STOPWORDS.has(cw) || DIRECTIVE_IGNORED_WORDS.has(cw)) {
+              if (picked.length) break;
+              continue;
+            }
+            if (cw.length >= 4) {
+              picked.push(cw);
+              if (picked.length >= 2) break;
+            }
+          }
+          if (picked.length) {
+            const key = picked.join(' ');
+            if (!seenKeys.has(key)) {
+              seenKeys.add(key);
+              const pattern = picked.map(buildDirectiveWordPattern).join('\\s+');
+              phrases.push({ label: key, words: picked, regex: new RegExp(`\\b(${pattern})\\b`, 'gi') });
+            }
           }
         }
       }
-      if (!excludedTerms.size) return locations;
+      return phrases;
+    }
+
+    function filterLocationsByDirectives(locations, directives) {
+      if (!Array.isArray(locations) || locations.length <= 1) return locations || [];
+      const excludedPhrases = extractExcludedDirectivePhrases(directives);
+      if (!excludedPhrases.length) return locations;
 
       const filtered = locations.filter(loc => {
         const normLoc = normalizeText(loc);
-        for (const term of excludedTerms) {
-          if (normLoc.includes(term)) return false;
+        for (const ph of excludedPhrases) {
+          ph.regex.lastIndex = 0;
+          if (ph.regex.test(normLoc)) return false;
         }
         return true;
       });
@@ -19699,6 +21070,9 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       await persistAdventureBlueprint('');
       await persistDirectorBeat('');
       await persistSceneAnchor(createEmptySceneAnchor());
+      await persistModuleChanges('');
+      await persistCampaignNpcs([]);
+      await persistThreatClocks([]);
       await persistCampaignDirectives(aiDirectives);
       if (isOnlineMode()) {
         mpState.combatTracker = createEmptyCombatTracker();
@@ -19729,8 +21103,15 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       saveState();
 
       if (mode === 'grimoire') {
+        const grimExp = getPartyExploreData();
+        const resetGrimExp = { marchingOrder: grimExp.marchingOrder, lights: [], day: 1, hour: 8, turns: 0 };
+        await savePartyExploreData(resetGrimExp);
         if (state.currentChapter) {
-          await persistSceneAnchor({ ...createEmptySceneAnchor(), location: state.currentChapter });
+          await persistSceneAnchor({
+            ...createEmptySceneAnchor(),
+            location: state.currentChapter,
+            timeWeather: mergeTimePeriodWithWeather('', resetGrimExp)
+          });
         }
         const dirPart = aiDirectives ? `\nRESTRIÇÕES / DIRETRIZES DO JOGADOR (OBEDEÇA RIGOROSAMENTE): ${aiDirectives}.` : '';
         const customPart = customHook ? `\nGancho adicional pedido pelo jogador: ${customHook}.` : '';
@@ -19751,10 +21132,16 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         ? (getPartyPlayerEntries().map(([, p]) => `${p.character.name} (${p.character.race} ${getCharacterClassDisplay(p.character)})`).join(', ') || `${c.name} (${c.race} ${getCharacterClassDisplay(c)})`)
         : `${c.name} (${c.race} ${getCharacterClassDisplay(c)})`;
 
+      // Sincroniza o Relógio de Exploração com o clima/horário sorteado da abertura (preservando Ordem de Marcha)
+      const prevExpOpen = getPartyExploreData();
+      const openingHour = inferOpeningHourFromWeather(seed.weather);
+      const resetOpenExp = { marchingOrder: prevExpOpen.marchingOrder, lights: [], day: 1, hour: openingHour, turns: 0 };
+      await savePartyExploreData(resetOpenExp);
+
       // Pré-preenche a Âncora Canônica da Cena com a semente sorteada antes mesmo do 1º turno
       await persistSceneAnchor({
         location: seed.customHook ? settingLabel : seed.location,
-        timeWeather: seed.weather || '',
+        timeWeather: mergeTimePeriodWithWeather(seed.weather || '', resetOpenExp),
         present: isOnlineMode()
           ? (getPartyPlayerEntries().map(([, p]) => p?.character?.name).filter(Boolean).join(', ') || c.name)
           : c.name,
@@ -19882,7 +21269,39 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       const chips = state.quickMacros.map((m, idx) =>
         `<button type="button" onclick="applyQuickMacro(${idx})" class="shrink-0 whitespace-nowrap btn-bronze text-[10px] px-2 py-0.5 rounded" title="${escapeHtml(m.text)}">${escapeHtml(m.label)}</button>`
       ).join('');
-      bar.innerHTML = chips + `<button type="button" onclick="openEditMacrosModal()" class="shrink-0 whitespace-nowrap text-[10px] px-1.5 py-0.5 rounded border border-sepia-400 text-sepia-700 hover:bg-parchment-300" title="Editar macros rápidas">⚙</button>`;
+      const sugOn = uiPrefs.quickActionChips !== false;
+      const sugToggleBtn = `<button type="button" onclick="toggleQuickActionChipsPref()" class="shrink-0 whitespace-nowrap text-[10px] px-1.5 py-0.5 rounded border font-bold transition ${sugOn ? 'bg-tsrblue-100 border-tsrblue-700/50 text-tsrblue-800' : 'border-sepia-400 text-sepia-500'}" title="${sugOn ? 'Sugestões rápidas de cena ATIVADAS (clique para desligar)' : 'Sugestões rápidas de cena DESLIGADAS (clique para ativar)'}">💡</button>`;
+      bar.innerHTML = chips + sugToggleBtn + `<button type="button" onclick="openEditMacrosModal()" class="shrink-0 whitespace-nowrap text-[10px] px-1.5 py-0.5 rounded border border-sepia-400 text-sepia-700 hover:bg-parchment-300" title="Editar macros rápidas">⚙</button>`;
+    }
+
+    let renderedSuggestionsCache = {};
+
+    function toggleQuickActionChipsPref() {
+      uiPrefs.quickActionChips = !(uiPrefs.quickActionChips !== false);
+      saveUiPrefs();
+      renderQuickMacrosBar();
+      renderChat(true);
+      showToast(uiPrefs.quickActionChips
+        ? '💡 Sugestões rápidas de ação ATIVADAS (próximas cenas exibirão 2–3 botões tocáveis).'
+        : '💡 Sugestões rápidas ocultadas.'
+      );
+    }
+
+    function pickQuickActionSuggestion(cacheKey, sendNow = false) {
+      const text = renderedSuggestionsCache[cacheKey];
+      if (!text) return;
+      if (sendNow) {
+        if (isOnlineMode() && mpState.activeSubTab === 'ooc') switchTableSubTab('chronicle');
+        playDiceFeedback('send');
+        sendToKeeper(text);
+        return;
+      }
+      const inp = document.getElementById('playerInput');
+      if (!inp) return;
+      inp.value = text;
+      inp.focus();
+      savePlayerDraft();
+      showToast('💡 Sugestão preenchida — edite se quiser e toque em Enviar.');
     }
 
     function applyQuickMacro(idx) {
@@ -20118,6 +21537,180 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       }
       closeModal();
       showToast('Texto inserido na caixa de mensagem.');
+    }
+
+    // ==================== FASE 3: ORÁCULO SOLO CLÁSSICO (SIM/NÃO + CAOS + REVIRAVOLTA) ====================
+    const SOLO_ORACLE_ODDS = [
+      { key: 'almost_impossible', label: 'Quase Impossível (10%)', chance: 10 },
+      { key: 'unlikely',          label: 'Improvável (25%)',       chance: 25 },
+      { key: 'somewhat_unlikely', label: 'Pouco Provável (35%)',   chance: 35 },
+      { key: 'even',              label: '50 / 50 (50%)',          chance: 50 },
+      { key: 'likely',            label: 'Provável (65%)',         chance: 65 },
+      { key: 'very_likely',       label: 'Muito Provável (75%)',   chance: 75 },
+      { key: 'near_certain',      label: 'Quase Certo (90%)',      chance: 90 }
+    ];
+
+    const SOLO_ORACLE_TABLES = {
+      focus: [
+        'Evento remoto (nos bastidores)', 'Ação de NPC conhecido', 'Novo NPC entra em cena',
+        'A ameaça principal avança', 'Reviravolta desfavorável ao personagem', 'Oportunidade inesperada ao personagem',
+        'Complicação no ambiente / clima', 'Pista ou segredo revelado', 'Conflito entre facções locais', 'Objeto ou recurso em risco'
+      ],
+      action: [
+        'Trair', 'Ocultar', 'Atrasar', 'Invadir', 'Negociar', 'Quebrar', 'Alertar', 'Proteger',
+        'Corromper', 'Perseguir', 'Descobrir', 'Roubar', 'Abandonar', 'Exigir', 'Espionar', 'Destruir',
+        'Ajudar', 'Enganar', 'Bloquear', 'Libertar'
+      ],
+      theme: [
+        'Aliança', 'Segredo', 'Tesouro', 'Dívida', 'Armadilha', 'Passagem', 'Magia', 'Autoridade',
+        'Rumor', 'Medo', 'Juramento', 'Relíquia', 'Inimigo', 'Estrada', 'Sombra', 'Tempo',
+        'Traição', 'Sangue', 'Portal', 'Fé'
+      ]
+    };
+
+    let _lastOracleResult = '';
+    let _lastOracleOdds = 'even';
+
+    function getCurrentOracleChaos() {
+      const val = (isOnlineMode() && typeof mpState.meta?.oracleChaos === 'number')
+        ? mpState.meta.oracleChaos
+        : (parseInt(state.oracleChaos, 10) || 5);
+      return Math.max(1, Math.min(9, val));
+    }
+
+    async function adjustOracleChaos(delta) {
+      const next = Math.max(1, Math.min(9, getCurrentOracleChaos() + delta));
+      state.oracleChaos = next;
+      if (isOnlineMode()) {
+        if (!mpState.meta) mpState.meta = {};
+        mpState.meta.oracleChaos = next;
+        await getRoomRef('meta/oracleChaos').set(next).catch(() => {});
+      } else {
+        saveState();
+      }
+      const lbl = document.getElementById('oracleChaosVal');
+      if (lbl) lbl.textContent = String(next);
+    }
+
+    function openSoloOracleModal() {
+      const chaos = getCurrentOracleChaos();
+      const bodyHtml = `
+        <div class="space-y-3 text-xs font-mono">
+          <div class="bg-tsrblue-100/55 border border-tsrblue-700/40 rounded p-2 text-[11px] text-sepia-900 leading-snug">
+            <strong>Oráculo Solo (100% offline):</strong> Decida fatos abertos no dado (d100) para manter o mundo imprevisível. Resultados duplos (11, 22, 33...) com dígito ≤ <strong>Caos</strong> disparam uma <strong>Reviravolta</strong>!
+          </div>
+
+          <div>
+            <label class="block text-[10px] font-bold text-crimson-800 uppercase mb-1">Pergunta Fechada (Sim / Não)</label>
+            <input id="oracleQuestionInput" type="text" placeholder="Ex: A porta dos fundos está destrancada? O guarda notou o ruído?" class="input-parchment w-full rounded px-2 py-1.5 text-xs" />
+          </div>
+
+          <div class="grid grid-cols-12 gap-2 items-end">
+            <div class="col-span-7">
+              <label class="block text-[10px] font-bold text-sepia-700 uppercase mb-1">Probabilidade</label>
+              <select id="oracleOddsSelect" onchange="_lastOracleOdds=this.value" class="input-parchment w-full rounded px-2 py-1.5 text-xs font-semibold">
+                ${SOLO_ORACLE_ODDS.map(o => `<option value="${o.key}" ${o.key === _lastOracleOdds ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="col-span-5">
+              <label class="block text-[10px] font-bold text-amber-900 uppercase mb-1" title="Quanto maior o Caos (1–9), maior a chance de reviravoltas em dados duplos">Fator de Caos</label>
+              <div class="flex items-center justify-between gap-1 bg-parchment-50 border border-sepia-400 rounded px-1.5 py-1">
+                <button type="button" onclick="adjustOracleChaos(-1)" class="w-5 h-5 rounded btn-bronze text-xs font-bold leading-none">-</button>
+                <span id="oracleChaosVal" class="font-bold text-sm text-crimson-800">${chaos}</span>
+                <button type="button" onclick="adjustOracleChaos(1)" class="w-5 h-5 rounded btn-bronze text-xs font-bold leading-none">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" onclick="runSoloOracleRoll()" class="btn-crimson py-2 rounded text-xs font-display uppercase">🔮 Consultar Oráculo</button>
+            <button type="button" onclick="runSoloOracleEventOnly()" class="btn-bronze py-2 rounded text-xs font-bold">⚡ Sortear Reviravolta</button>
+          </div>
+
+          <div id="soloOracleOutput" class="bg-parchment-50 border border-sepia-500 rounded p-3 text-xs leading-relaxed text-sepia-900 min-h-[76px] whitespace-pre-wrap">${_lastOracleResult ? escapeHtml(_lastOracleResult) : 'Digite sua pergunta (ou deixe em branco), escolha a probabilidade e toque em Consultar Oráculo.'}</div>
+
+          <div class="flex flex-wrap justify-end gap-1.5">
+            <button type="button" onclick="insertOracleResultIntoInput()" class="btn-bronze px-2.5 py-1.5 rounded text-[11px]">✍ Inserir na Caixa</button>
+            <button type="button" onclick="sendOracleResultToKeeper()" class="btn-tsrblue px-3 py-1.5 rounded text-[11px]">➤ Enviar Veredito ao Mestre</button>
+          </div>
+        </div>
+      `;
+      openModal('🔮 Oráculo Solo Clássico (AD&D 2E)', bodyHtml, `<button type="button" onclick="closeModal()" class="btn-crimson px-4 py-1.5 rounded text-xs">Fechar</button>`);
+    }
+
+    function rollOracleTwistText() {
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      return `⚡ EVENTO / REVIRAVOLTA: ${pick(SOLO_ORACLE_TABLES.focus)} — Inspiração: ${pick(SOLO_ORACLE_TABLES.action)} + ${pick(SOLO_ORACLE_TABLES.theme)}.`;
+    }
+
+    function runSoloOracleRoll() {
+      const q = (document.getElementById('oracleQuestionInput')?.value || '').trim();
+      const oddsKey = document.getElementById('oracleOddsSelect')?.value || 'even';
+      _lastOracleOdds = oddsKey;
+      const odds = SOLO_ORACLE_ODDS.find(o => o.key === oddsKey) || SOLO_ORACLE_ODDS[3];
+      const chaos = getCurrentOracleChaos();
+      const roll = rollDie(100);
+      const excYes = Math.max(2, Math.floor(odds.chance * 0.2));
+      const excNo = Math.min(99, Math.ceil(odds.chance + (100 - odds.chance) * 0.8));
+
+      let verdict = '';
+      let isYes = false;
+      if (roll <= excYes) { verdict = 'SIM EXCEPCIONAL!'; isYes = true; }
+      else if (roll <= odds.chance) { verdict = 'SIM'; isYes = true; }
+      else if (roll >= excNo) { verdict = 'NÃO EXCEPCIONAL!'; isYes = false; }
+      else { verdict = 'NÃO'; isYes = false; }
+
+      const isDouble = roll <= 99 && (roll % 11 === 0);
+      const doubleDigit = isDouble ? Math.floor(roll / 11) : 0;
+      const twistTriggered = isDouble && doubleDigit <= chaos;
+
+      const lines = [
+        `[ORÁCULO SOLO AD&D 2E]${q ? ` Pergunta: "${q}"` : ''}`,
+        `• Probabilidade: ${odds.label} | 1d100 = [${roll}] → Veredito: ${verdict}`
+      ];
+      if (twistTriggered) {
+        lines.push(`• Dado duplo (${roll}, Caos ${chaos}) → ${rollOracleTwistText()}`);
+      }
+      lines.push('Incorpore este veredito do Oráculo diretamente na narrativa sem contestá-lo.');
+
+      _lastOracleResult = lines.join('\n');
+      const out = document.getElementById('soloOracleOutput');
+      if (out) out.textContent = _lastOracleResult;
+      recordRollHistory(`Oráculo (${odds.chance}%)`, `1d100 [${roll}] → ${verdict}${twistTriggered ? ' + REVIRAVOLTA!' : ''}`, isYes);
+    }
+
+    function runSoloOracleEventOnly() {
+      const twist = rollOracleTwistText();
+      _lastOracleResult = `[ORÁCULO SOLO — EVENTO ALEATÓRIO]\n${twist}\nIncorpore este elemento ou reviravolta na cena de forma orgânica ao cenário atual.`;
+      const out = document.getElementById('soloOracleOutput');
+      if (out) out.textContent = _lastOracleResult;
+      playDiceFeedback('roll');
+    }
+
+    function insertOracleResultIntoInput() {
+      if (!_lastOracleResult) {
+        showToast('Consulte o Oráculo primeiro.', true);
+        return;
+      }
+      const inp = document.getElementById('playerInput');
+      if (inp) {
+        const cur = inp.value.trim();
+        inp.value = cur ? `${cur}\n${_lastOracleResult}` : _lastOracleResult;
+        inp.focus();
+      }
+      closeModal();
+      showToast('🔮 Resultado do Oráculo inserido na caixa de ação.');
+    }
+
+    function sendOracleResultToKeeper() {
+      if (!_lastOracleResult) {
+        showToast('Consulte o Oráculo primeiro.', true);
+        return;
+      }
+      const text = _lastOracleResult;
+      closeModal();
+      appendSystemMessage(text.split('\n').slice(0, 3).join(' | '), true);
+      sendToKeeper(text, true);
     }
 
     // ---- Busca Local na Crônica ----
@@ -20513,6 +22106,11 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         adventureBlueprint: state.adventureBlueprint || '',
         directorBeat: state.directorBeat || '',
         campaignDirectives: state.campaignDirectives || '',
+        strictModuleMode: Boolean(state.strictModuleMode),
+        moduleChanges: state.moduleChanges || '',
+        campaignNpcs: state.campaignNpcs || [],
+        threatClocks: state.threatClocks || [],
+        oracleChaos: state.oracleChaos || 5,
         activeEffects: state.activeEffects || [],
         combatTracker: state.combatTracker || { active: false, round: 0, enemies: [] },
         lastSoloChronicleCount: state.lastSoloChronicleCount || 0,
@@ -20582,7 +22180,12 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
               sceneAnchor: state.sceneAnchor || createEmptySceneAnchor(),
               adventureBlueprint: state.adventureBlueprint || '',
               directorBeat: state.directorBeat || '',
-              campaignDirectives: state.campaignDirectives || ''
+              campaignDirectives: state.campaignDirectives || '',
+              strictModuleMode: Boolean(state.strictModuleMode),
+              moduleChanges: state.moduleChanges || '',
+              campaignNpcs: state.campaignNpcs || [],
+              threatClocks: state.threatClocks || [],
+              oracleChaos: state.oracleChaos || 5
             };
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           character: state.character,
@@ -20599,7 +22202,12 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           sceneAnchor: soloData.sceneAnchor || createEmptySceneAnchor(),
           adventureBlueprint: soloData.adventureBlueprint || '',
           directorBeat: soloData.directorBeat || '',
-          campaignDirectives: soloData.campaignDirectives || '', 
+          campaignDirectives: soloData.campaignDirectives || '',
+          strictModuleMode: Boolean(soloData.strictModuleMode),
+          moduleChanges: soloData.moduleChanges || '',
+          campaignNpcs: soloData.campaignNpcs || [],
+          threatClocks: soloData.threatClocks || [],
+          oracleChaos: soloData.oracleChaos || 5, 
           activeEffects: isOnlineMode() && mpState.soloSnapshot ? (mpState.soloSnapshot.activeEffects || []) : (state.activeEffects || []),
           combatTracker: isOnlineMode() && mpState.soloSnapshot ? (mpState.soloSnapshot.combatTracker || { active: false, round: 0, enemies: [] }) : (state.combatTracker || { active: false, round: 0, enemies: [] }),
           lastSoloChronicleCount: state.lastSoloChronicleCount || 0,
@@ -20644,6 +22252,11 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         if (typeof parsed.adventureBlueprint === 'string') state.adventureBlueprint = parsed.adventureBlueprint;
         if (typeof parsed.directorBeat === 'string') state.directorBeat = parsed.directorBeat;
         if (typeof parsed.campaignDirectives === 'string') state.campaignDirectives = parsed.campaignDirectives;
+        if (typeof parsed.strictModuleMode === 'boolean') state.strictModuleMode = parsed.strictModuleMode;
+        if (typeof parsed.moduleChanges === 'string') state.moduleChanges = parsed.moduleChanges;
+        if (Array.isArray(parsed.campaignNpcs)) state.campaignNpcs = parsed.campaignNpcs;
+        if (Array.isArray(parsed.threatClocks)) state.threatClocks = parsed.threatClocks;
+        if (typeof parsed.oracleChaos === 'number') state.oracleChaos = Math.max(1, Math.min(9, parsed.oracleChaos));
         if (Array.isArray(parsed.activeEffects)) state.activeEffects = parsed.activeEffects;
         if (parsed.combatTracker && typeof parsed.combatTracker === 'object') state.combatTracker = parsed.combatTracker;
         if (typeof parsed.lastSoloChronicleCount === 'number') state.lastSoloChronicleCount = parsed.lastSoloChronicleCount;
@@ -21316,7 +22929,209 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       showToast('↩ Último turno desfeito! Você pode editar ou enviar outra ação.');
     }
 
-    async function regenerateLastKeeperMessage(msgIdx) {
+    let renderedGuardWarningsCache = {};
+
+    function buildEphemeralCorrectionBlock(rawNote) {
+      const note = String(rawNote || '').trim();
+      if (!note) return '';
+      return `\n\n[CORREÇÃO INTERNA DO JOGADOR — REESCREVA A CENA INTEIRA RESPEITANDO RIGOROSAMENTE ESTES PONTOS. NÃO PEÇA DESCULPAS, NÃO ESCREVA "(EM OFF)" E NÃO MENCIONE O ERRO ANTERIOR]:\n${note}`;
+    }
+
+    function runGuardrailChecks(msg, cleanText, handouts = [], actions = []) {
+      const warnings = [];
+      const seenDetails = new Set();
+      const pushWarn = (kind, label, detail) => {
+        if (warnings.length >= 4 || seenDetails.has(detail)) return;
+        seenDetails.add(detail);
+        warnings.push({ kind, label, detail });
+      };
+
+      const handoutTxt = (Array.isArray(handouts) ? handouts : []).map(h => `${h?.title || ''} ${h?.content || ''}`).join('\n');
+      const visibleRaw = `${cleanText || ''}\n${handoutTxt}`;
+      const visibleNorm = normalizeText(visibleRaw);
+
+      // 1. Checagem contra Restrições / Diretrizes da Campanha
+      const directives = getCurrentCampaignDirectives();
+      if (directives && visibleNorm) {
+        const excludedPhrases = extractExcludedDirectivePhrases(directives);
+        const negBeforeRe = /\b(?:sem|nenhum[a]?|nao\s+(?:ha|existe|tem|houve)|livre\s+de|longe\s+de|fora\s+d[eoa]s?|nunca|evitando|ausencia\s+de)\b/i;
+        for (const ph of excludedPhrases) {
+          ph.regex.lastIndex = 0;
+          let m;
+          while ((m = ph.regex.exec(visibleNorm)) !== null) {
+            const beforeRaw = visibleNorm.slice(Math.max(0, m.index - 36), m.index);
+            const lastClauseBefore = beforeRaw.split(/[.!?;:]/).pop() || '';
+            if (negBeforeRe.test(lastClauseBefore)) continue;
+            pushWarn('directive', 'Diretriz violada', `Mencionou "${m[1]}" (excluído nas diretrizes: "${ph.label}")`);
+            break;
+          }
+        }
+      }
+
+      // 2. Vazamento de D&D 5E / Erros mecânicos AD&D 2E
+      const ruleChecks = [
+        { re: /\b(?:CD|DC)\s*[:=]?\s*\d{1,2}\b/, detail: 'Usou CD/DC (D&D 5E) em vez de TAC0 / JP / Roll-Under 2E' },
+        { re: /\bclasse\s+de\s+dificuldade\b/i, detail: 'Citou "classe de dificuldade" (termo de D&D 5E)' },
+        { re: /\b(?:rol[ae]\w*\s+(?:com|em)\s+(?:vantagem|desvantagem)|(?:tem|ganha|recebe|concede|possui)\s+(?:vantagem|desvantagem)\s+(?:no|na|em|para)\s+(?:teste|ataque|jogada|rolagem)|(?:ataque|teste|jogada)\s+com\s+(?:vantagem|desvantagem))\b/i, detail: 'Citou Vantagem/Desvantagem de rolagem (D&D 5E)' },
+        { re: /\bdescanso\s+curto\b/i, detail: 'Citou "descanso curto" (D&D 5E; AD&D 2E usa descanso de 8h/24h)' },
+        { re: /\b(?:salvaguarda|teste)\s+de\s+morte\b|\b3\s+(?:sucessos|falhas)\b/i, detail: 'Citou teste de morte da 5E (AD&D 2E usa sangramento até -10 PV)' },
+        { re: /\brol(?:e|ar|a)\s+(?:a\s+)?(?:sua\s+)?(?:CA|classe\s+de\s+armadura)\b/i, detail: 'Pediu para "rolar CA" (em AD&D 2E inimigos atacam com TAC0 vs CA)' },
+        { re: /\b(?:rol(?:e|ar)|fa[çc]a\s+(?:um[a]?\s+)?(?:jogada|teste)\s+de\s+ataque)\b[^.!?\n]{0,40}\bm[íi]sseis\s+m[áa]gicos\b|\bm[íi]sseis\s+m[áa]gicos\b[^.!?\n]{0,45}\b(?:jogada|teste|rolagem)\s+de\s+ataque\b/i, detail: 'Pediu ataque para Mísseis Mágicos (acerto automático em AD&D 2E)' },
+        { re: /\b(?:percep[çc][ãa]o\s+passiva|b[ôo]nus\s+de\s+profici[êe]ncia|a[çc][ãa]o\s+b[ôo]nus|inspira[çc][ãa]o\s+b[áa]rdica|truque\s*\(cantrip\))\b/i, detail: 'Usou termo exclusivo de D&D 5E' }
+      ];
+      for (const rc of ruleChecks) {
+        if (rc.re.test(visibleRaw)) {
+          pushWarn('rule5e', 'Possível vazamento 5E / 2E', rc.detail);
+        }
+      }
+
+      // 3. JP pedida para esquivar de arma física comum
+      for (const act of (Array.isArray(actions) ? actions : [])) {
+        if (act.type === 'PROTECAO' && act.reason) {
+          const r = String(act.reason);
+          if (/(?:esquiv|desvi|evit).{0,25}(?:espada|flecha|adaga|machado|clava|lan[çc]a|garra|mordida|golpe|seta\s+comum)/i.test(r) &&
+              !/(?:venen|paralis|magi|sopro|petrif|maldi|fogo|acid|ácid|raio|choque|gelo|relamp|relâmp)/i.test(r)) {
+            pushWarn('mechanic', 'Regra AD&D 2E', `Pediu JP para esquivar de ataque físico comum ("${r.slice(0, 60)}")`);
+          }
+        }
+      }
+
+      return warnings;
+    }
+
+    function renderGuardWarningHtml(warnings, msgIdx, isLastModel) {
+      if (!Array.isArray(warnings) || !warnings.length) return '';
+      const hasDirective = warnings.some(w => w.kind === 'directive');
+      const boxCls = hasDirective
+        ? 'bg-crimson-100/80 border-crimson-700/60 text-crimson-900'
+        : 'bg-amber-100/85 border-amber-700/55 text-amber-900';
+      const canEdit = !isOnlineMode() || isCurrentUserHost();
+      const itemsHtml = warnings.map(w =>
+        `<li><strong>${escapeHtml(w.label)}:</strong> ${escapeHtml(w.detail)}</li>`
+      ).join('');
+      const actionsHtml = (isLastModel && canEdit)
+        ? `<div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+             <button type="button" onclick="regenerateLastKeeperMessage(${msgIdx}, { useGuardCorrection: true })" class="btn-crimson px-2 py-0.5 rounded text-[10px]">🔄 Refazer respeitando regras</button>
+             <button type="button" onclick="openFixSlipModal(${msgIdx})" class="btn-bronze px-2 py-0.5 rounded text-[10px]">🛠 Corrigir Deslize</button>
+           </div>`
+        : '';
+      return `
+        <div class="no-print mt-2.5 rounded border px-2.5 py-2 text-[10.5px] font-mono ${boxCls}">
+          <div class="flex items-start justify-between gap-2">
+            <div class="space-y-0.5 min-w-0">
+              <div class="font-bold">🛡 Guarda-Costas Local (${warnings.length} alerta${warnings.length > 1 ? 's' : ''})</div>
+              <ul class="list-disc list-inside space-y-0.5 text-[10px] leading-snug">${itemsHtml}</ul>
+            </div>
+            <button type="button" onclick="dismissGuardWarning(${msgIdx})" class="shrink-0 opacity-70 hover:opacity-100 font-bold text-xs px-1" title="Dispensar alerta (falso positivo)">✕</button>
+          </div>
+          ${actionsHtml}
+        </div>
+      `;
+    }
+
+    async function dismissGuardWarning(msgIdx) {
+      const msg = state.messages[msgIdx];
+      if (!msg) return;
+      msg.guardDismissed = true;
+      renderedGuardWarningsCache[msgIdx] = [];
+      if (isOnlineMode() && msg._fbKey && isCurrentUserHost()) {
+        await getRoomRef(`messages/${msg._fbKey}/guardDismissed`).set(true).catch(() => {});
+      } else if (!isOnlineMode()) {
+        saveState();
+      }
+      renderChat(true);
+    }
+
+    function openFixSlipModal(msgIdx) {
+      const msg = state.messages[msgIdx];
+      if (!msg || msg.role !== 'model' || msg.isHumanDm) return;
+      if (isOnlineMode() && !isCurrentUserHost()) {
+        showToast('Apenas o Anfitrião pode corrigir o último turno online.', true);
+        return;
+      }
+      const anc = getCurrentSceneAnchor();
+      const curDir = getCurrentCampaignDirectives();
+      const detected = renderedGuardWarningsCache[msgIdx] || [];
+      const detectedHtml = detected.length
+        ? `<div class="bg-amber-100/80 border border-amber-700/50 rounded p-2 text-[10.5px] text-amber-900 space-y-0.5">
+             <div class="font-bold">🛡 Alertas detectados automaticamente (já serão enviados):</div>
+             <ul class="list-disc list-inside">${detected.map(w => `<li>${escapeHtml(w.detail)}</li>`).join('')}</ul>
+           </div>`
+        : '';
+
+      const bodyHtml = `
+        <div class="space-y-2.5 text-xs font-mono">
+          <p class="text-sepia-800 leading-snug">
+            A resposta errada será <strong>substituída de forma limpa</strong> (sem deixar mensagens <em>"em off"</em> nem pedidos de desculpas na Crônica).
+          </p>
+          ${detectedHtml}
+          <div>
+            <label class="block text-[10px] font-bold text-crimson-800 uppercase mb-1">O que a IA errou ou deve corrigir?</label>
+            <textarea id="fixSlipNote" rows="2" placeholder="Ex: Estamos em Mordent (não em Baróvia). O Sargento Miller ficou vigiando a porta." class="input-parchment w-full rounded p-2 text-xs"></textarea>
+          </div>
+          <div class="bg-parchment-50 border border-sepia-400 rounded p-2.5 space-y-1.5">
+            <div class="text-[10px] font-display font-bold text-tsrblue-800 uppercase">📍 Atualizar Âncora Canônica (Opcional)</div>
+            <input id="fixSlipLocation" type="text" value="${escapeHtml(anc.location)}" placeholder="Local exato..." class="input-parchment w-full rounded px-2 py-1 text-[11px] font-semibold" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <input id="fixSlipTimeWeather" type="text" value="${escapeHtml(anc.timeWeather)}" placeholder="Horário / Clima..." class="input-parchment w-full rounded px-2 py-1 text-[11px]" />
+              <input id="fixSlipPresent" type="text" value="${escapeHtml(anc.present)}" placeholder="Presentes na cena..." class="input-parchment w-full rounded px-2 py-1 text-[11px]" />
+            </div>
+            <input id="fixSlipNewFact" type="text" placeholder="Adicionar fato imutável (ex.: Mordent, nunca Baróvia)..." class="input-parchment w-full rounded px-2 py-1 text-[11px]" />
+            <input id="fixSlipDirectives" type="text" value="${escapeHtml(curDir)}" placeholder="Restrições / Diretrizes permanentes da campanha..." class="input-parchment w-full rounded px-2 py-1 text-[11px]" />
+          </div>
+        </div>
+      `;
+
+      openModal(
+        '🛠 Corrigir Deslize (Reescrita Limpa)',
+        bodyHtml,
+        `<button type="button" onclick="closeModal()" class="px-3 py-1.5 text-xs text-sepia-700">Cancelar</button>
+         <button type="button" onclick="confirmFixSlip(${msgIdx})" class="btn-crimson px-4 py-1.5 rounded text-xs">🛠 Reescrever sem Deslize</button>`
+      );
+    }
+
+    async function confirmFixSlip(msgIdx) {
+      const userNote = (document.getElementById('fixSlipNote')?.value || '').trim();
+      const loc = (document.getElementById('fixSlipLocation')?.value || '').trim();
+      const tw = (document.getElementById('fixSlipTimeWeather')?.value || '').trim();
+      const present = (document.getElementById('fixSlipPresent')?.value || '').trim();
+      const newFact = (document.getElementById('fixSlipNewFact')?.value || '').trim();
+      const dirVal = (document.getElementById('fixSlipDirectives')?.value || '').trim();
+      const detected = renderedGuardWarningsCache[msgIdx] || [];
+
+      if (!userNote && !newFact && !detected.length &&
+          loc === getCurrentSceneAnchor().location &&
+          tw === getCurrentSceneAnchor().timeWeather &&
+          present === getCurrentSceneAnchor().present &&
+          dirVal === getCurrentCampaignDirectives()) {
+        showToast('Descreva o deslize ou ajuste algum campo da âncora.', true);
+        return;
+      }
+
+      const curAnc = getCurrentSceneAnchor();
+      const nextFacts = newFact ? appendCanonicalFact(curAnc.canonicalFacts, newFact) : curAnc.canonicalFacts;
+      await persistSceneAnchor({
+        location: loc,
+        timeWeather: tw,
+        present,
+        canonicalFacts: nextFacts
+      });
+      await persistCampaignDirectives(dirVal);
+
+      const parts = [];
+      if (userNote) parts.push(`- Correção pedida pelo jogador: ${userNote}`);
+      if (detected.length) parts.push(`- Problemas detectados na tentativa anterior (NÃO repita): ${detected.map(w => w.detail).join('; ')}`);
+      if (loc) parts.push(`- Local exato obrigatório: ${loc}`);
+      if (tw) parts.push(`- Horário/clima obrigatório: ${tw}`);
+      if (present) parts.push(`- Presentes na cena: ${present}`);
+      if (newFact) parts.push(`- Fato imutável confirmado: ${newFact}`);
+      if (dirVal) parts.push(`- Diretrizes permanentes a obedecer: ${dirVal}`);
+
+      closeModal();
+      await regenerateLastKeeperMessage(msgIdx, { correctionNote: parts.join('\n') });
+    }
+
+    async function regenerateLastKeeperMessage(msgIdx, opts = {}) {
       const msg = state.messages[msgIdx];
       if (!msg || msg.role !== 'model' || msg.isHumanDm) return;
       if (isOnlineMode() && !isCurrentUserHost()) {
@@ -21351,6 +23166,15 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         return;
       }
 
+      let correctionNote = String(opts?.correctionNote || '').trim();
+      if (!correctionNote && opts?.useGuardCorrection) {
+        const wList = renderedGuardWarningsCache[msgIdx] || [];
+        if (wList.length) {
+          correctionNote = wList.map(w => `- Evite repetir: ${w.detail}`).join('\n');
+        }
+      }
+      const sendOpts = correctionNote ? { correctionNote } : {};
+
       if (isOnlineMode()) {
         if (msg._fbKey) {
           await getRoomRef(`messages/${msg._fbKey}`).remove();
@@ -21362,8 +23186,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           delete mpState.messagesMap[prevMsg._fbKey];
         }
         if (prevTracker) await persistCombatTracker(prevTracker);
-        showToast('🔄 Refazendo resposta do Mestre IA...');
-        await executeGeminiForRoom(retryText, retryDisplay || retryText, false);
+        showToast(correctionNote ? '🛠 Reescrevendo resposta corrigida na sala online...' : '🔄 Refazendo resposta do Mestre IA...');
+        await executeGeminiForRoom(retryText, retryDisplay || retryText, false, sendOpts);
         return;
       }
 
@@ -21375,8 +23199,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       if (prevTracker) await persistCombatTracker(prevTracker);
       saveState();
       renderChat();
-      showToast('🔄 Refazendo resposta do Mestre IA...');
-      await sendToKeeper(retryText, retryAutoRoll, retryDisplay);
+      showToast(correctionNote ? '🛠 Reescrevendo resposta sem o deslize...' : '🔄 Refazendo resposta do Mestre IA...');
+      await sendToKeeper(retryText, retryAutoRoll, retryDisplay, sendOpts);
     }
 
     // =========================================================================
@@ -21990,6 +23814,11 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           if (typeof parsed.adventureBlueprint === 'string') state.adventureBlueprint = parsed.adventureBlueprint;
           if (typeof parsed.directorBeat === 'string') state.directorBeat = parsed.directorBeat;
           if (typeof parsed.campaignDirectives === 'string') state.campaignDirectives = parsed.campaignDirectives;
+          if (typeof parsed.strictModuleMode === 'boolean') state.strictModuleMode = parsed.strictModuleMode;
+          if (typeof parsed.moduleChanges === 'string') state.moduleChanges = parsed.moduleChanges;
+          if (Array.isArray(parsed.campaignNpcs)) state.campaignNpcs = parsed.campaignNpcs;
+          if (Array.isArray(parsed.threatClocks)) state.threatClocks = parsed.threatClocks;
+          if (typeof parsed.oracleChaos === 'number') state.oracleChaos = Math.max(1, Math.min(9, parsed.oracleChaos));
           if (Array.isArray(parsed.activeEffects)) state.activeEffects = parsed.activeEffects;
           if (parsed.combatTracker && typeof parsed.combatTracker === 'object') state.combatTracker = parsed.combatTracker;
           if (typeof parsed.lastSoloChronicleCount === 'number') state.lastSoloChronicleCount = parsed.lastSoloChronicleCount;
@@ -22022,11 +23851,17 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         mpState.messagesHasMore = false;
         await getRoomRef('activeEffects').remove();
         await getRoomRef('combatTracker').remove();
-        await getRoomRef('meta').update({ round: 1, dmLock: null, lastChronicleRound: 0, sceneAnchor: createEmptySceneAnchor(), adventureBlueprint: '', directorBeat: '', campaignDirectives: '', updatedAt: Date.now() });
+        await getRoomRef('meta').update({ round: 1, dmLock: null, lastChronicleRound: 0, sceneAnchor: createEmptySceneAnchor(), adventureBlueprint: '', directorBeat: '', campaignDirectives: '', moduleChanges: '', campaignNpcs: [], threatClocks: [], updatedAt: Date.now() });
         state.sceneAnchor = createEmptySceneAnchor();
         state.adventureBlueprint = '';
         state.directorBeat = '';
         state.campaignDirectives = '';
+        state.moduleChanges = '';
+        state.campaignNpcs = [];
+        state.threatClocks = [];
+        updateGrimoireControlsUI();
+        renderCampaignNpcsList();
+        renderThreatClocksList();
         showToast('Crônica da sala online limpa.');
       } else {
         state.messages = [];
@@ -22037,6 +23872,12 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         state.adventureBlueprint = '';
         state.directorBeat = '';
         state.campaignDirectives = '';
+        state.moduleChanges = '';
+        state.campaignNpcs = [];
+        state.threatClocks = [];
+        updateGrimoireControlsUI();
+        renderCampaignNpcsList();
+        renderThreatClocksList();
         saveState();
         renderActiveEffectsBar();
         renderChat();

@@ -828,38 +828,42 @@
 
           <!-- ABA 2: PERÍCIAS NÃO-BÉLICAS & HABILIDADES DE LADRÃO -->
           <div id="sheet-tab-skills" class="hidden space-y-3">
-            <div>
-              <div class="flex items-center justify-between gap-1 mb-1">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <h3 class="text-[11px] font-display font-bold text-crimson-800 uppercase tracking-wider truncate">Perícias Não-Bélicas</h3>
-                  <span id="nwpSlotsBadge" class="text-[9.5px] font-mono bg-parchment-200 border border-sepia-400 text-sepia-800 px-1.5 py-0.5 rounded shrink-0" title="Espaços usados / disponíveis (Classe + Nível + INT)">0/4</span>
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0 font-mono">
+            <!-- Perícias Não-Bélicas retrátil -->
+            <div class="border border-sepia-400 rounded bg-parchment-50 overflow-hidden">
+              <button type="button" id="btnToggleNwpSkills" onclick="toggleNwpSkillsPanel()" class="w-full px-2.5 py-2 bg-parchment-200/80 flex items-center justify-between gap-2 text-[11px] font-display font-bold text-crimson-800 uppercase">
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <span class="truncate">📜 Perícias Não-Bélicas</span>
+                  <span id="nwpSlotsBadge" class="text-[9.5px] font-mono bg-parchment-100 border border-sepia-400 text-sepia-800 px-1.5 py-0.5 rounded shrink-0 normal-case" title="Espaços usados / disponíveis (Classe + Nível + INT)">0/4</span>
+                </span>
+                <span id="nwpToggleIcon" class="font-mono text-xs text-sepia-900 shrink-0">▾</span>
+              </button>
+              <div id="nwpSkillsWrap" class="p-2 space-y-2">
+                <div class="flex items-center justify-end gap-1.5 font-mono">
                   <button type="button" onclick="openProficiencyCatalogModal()" class="text-[9.5px] btn-bronze px-1.5 py-0.5 rounded font-bold" title="Abrir catálogo oficial de Perícias Não-Bélicas AD&D 2E">📋 Lista</button>
-                  <button type="button" onclick="applyDefaultClassProficiencies(true)" class="text-[10px] text-tsrblue-700 hover:underline font-semibold" title="Preencher perícias recomendadas para a Classe atual">↻ Classe</button>
+                  <button type="button" onclick="applyDefaultClassProficiencies(true)" class="text-[10px] text-tsrblue-700 hover:underline font-semibold" title="Preencher espaços livres com perícias recomendadas para a Classe atual (preserva suas perícias)">↻ Classe</button>
                   <button id="btnAddProfToggle" class="text-[10px] text-crimson-700 hover:underline font-semibold">+ Nova</button>
                 </div>
-              </div>
-              <div id="addProfForm" class="hidden bg-parchment-50 border border-sepia-400 rounded p-2 mb-2 space-y-1.5 font-mono">
-                <input id="profName" type="text" list="adnd2eNwpSuggestions" placeholder="Nome (digite ou escolha da lista 2E, ex: Herbalismo)" class="input-parchment w-full rounded px-2 py-1 text-xs" />
-                <datalist id="adnd2eNwpSuggestions"></datalist>
-                <div class="grid grid-cols-3 gap-1.5">
-                  <select id="profAttr" class="input-parchment rounded px-1.5 py-1 text-xs">
-                    <option value="FOR">FOR</option>
-                    <option value="DES">DES</option>
-                    <option value="CON">CON</option>
-                    <option value="INT">INT</option>
-                    <option value="SAB" selected>SAB</option>
-                    <option value="CAR">CAR</option>
-                  </select>
-                  <input id="profMod" type="number" min="-6" max="6" value="0" placeholder="Mod" title="Modificador no teste" class="input-parchment rounded px-2 py-1 text-xs text-center" />
-                  <input id="profSlots" type="number" min="1" max="3" value="1" placeholder="Slots" title="Custo em espaços (slots)" class="input-parchment rounded px-2 py-1 text-xs text-center" />
+                <div id="addProfForm" class="hidden bg-parchment-100/70 border border-sepia-400 rounded p-2 space-y-1.5 font-mono">
+                  <input id="profName" type="text" list="adnd2eNwpSuggestions" placeholder="Nome (digite ou escolha da lista 2E, ex: Herbalismo)" class="input-parchment w-full rounded px-2 py-1 text-xs" />
+                  <datalist id="adnd2eNwpSuggestions"></datalist>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <select id="profAttr" class="input-parchment rounded px-1.5 py-1 text-xs">
+                      <option value="FOR">FOR</option>
+                      <option value="DES">DES</option>
+                      <option value="CON">CON</option>
+                      <option value="INT">INT</option>
+                      <option value="SAB" selected>SAB</option>
+                      <option value="CAR">CAR</option>
+                    </select>
+                    <input id="profMod" type="number" min="-6" max="6" value="0" placeholder="Mod" title="Modificador no teste" class="input-parchment rounded px-2 py-1 text-xs text-center" />
+                    <input id="profSlots" type="number" min="1" max="3" value="1" placeholder="Slots" title="Custo em espaços (slots)" class="input-parchment rounded px-2 py-1 text-xs text-center" />
+                  </div>
+                  <div class="flex justify-end">
+                    <button id="btnSaveProf" class="btn-crimson text-xs px-3 py-1 rounded">Adicionar</button>
+                  </div>
                 </div>
-                <div class="flex justify-end">
-                  <button id="btnSaveProf" class="btn-crimson text-xs px-3 py-1 rounded">Adicionar</button>
-                </div>
+                <div id="proficienciesList" class="space-y-1.5"></div>
               </div>
-              <div id="proficienciesList" class="space-y-1.5"></div>
             </div>
 
             <!-- Habilidades de Ladrão (%) retrátil -->
@@ -1074,9 +1078,9 @@
                   </button>
                 </div>
               </div>
-              <!-- Círculos de Magia 1º ao 9º (separa Arcano / Divino automaticamente em Multiclasse) -->
-              <div id="spellSlotsSplitInfo" class="hidden text-[9.5px] font-mono text-tsrblue-800 bg-parchment-50/80 border border-tsrblue-700/30 rounded px-2 py-1 space-y-0.5"></div>
-              <div id="spellSlotsGrid" class="grid grid-cols-9 gap-1 text-center font-mono"></div>
+              <!-- Círculos de Magia (separa grades Arcano 1º–9º e Divino 1º–7º em Multiclasse) -->
+              <div id="spellSlotsSplitInfo" class="hidden"></div>
+              <div id="spellSlotsGrid" class="space-y-2 font-mono"></div>
               <!-- Adicionar Magia Memorizada -->
               <div class="flex gap-1 font-mono">
                 <select id="newSpellCircle" class="input-parchment rounded px-1 py-1 text-[11px] w-12">
@@ -1092,6 +1096,8 @@
                 <datalist id="adnd2eSpellSuggestions"></datalist>
                 <button id="btnAddSpell" class="btn-tsrblue px-2.5 py-1 rounded text-xs shrink-0">+</button>
               </div>
+              <!-- Filtros de Tradição (Arcana/Divina) e Círculo -->
+              <div id="spellsFilterBar" class="hidden space-y-1 pt-1 border-t border-tsrblue-700/25 font-mono"></div>
               <div id="spellsList" class="space-y-1"></div>
             </div>
           </div>
@@ -1147,50 +1153,59 @@
          ================================================================ -->
     <section id="col-table" class="flex flex-1 min-h-0 lg:col-span-6 flex-col lg:h-[calc(100vh-82px)]">
       <div class="card-parchment rounded-lg flex flex-col flex-1 min-h-0 overflow-hidden">
-        <!-- Barra Superior da Mesa (1 linha compacta sem quebras) -->
-        <div class="shrink-0 px-2.5 sm:px-4 py-1.5 sm:py-2 border-b border-sepia-400 bg-parchment-200/90 flex items-center justify-between gap-1.5">
-          <div class="flex items-center gap-1.5 min-w-0">
+        <!-- Barra Superior da Mesa (título protegido + faixa deslizante de botões + recolher painel direito) -->
+        <div class="shrink-0 px-2.5 sm:px-3.5 py-1.5 sm:py-2 border-b border-sepia-400 bg-parchment-200/90 flex items-center gap-2">
+          <div class="flex items-center gap-1.5 shrink-0">
             <span class="w-2 h-2 rounded-full bg-crimson-700 shrink-0"></span>
-            <h2 class="font-display text-xs sm:text-sm font-bold text-crimson-800 tracking-wide uppercase truncate">
+            <h2 class="font-display text-xs sm:text-sm font-bold text-crimson-800 tracking-wide uppercase whitespace-nowrap">
               <span class="sm:hidden">Crônica</span>
-              <span class="hidden sm:inline">Crônica da Aventura — Mestre AD&amp;D 2E</span>
+              <span class="hidden sm:inline">Crônica da Aventura</span>
             </h2>
-            <span id="activeModelBadge" class="hidden sm:inline text-[10px] text-sepia-700 font-mono bg-parchment-50 px-2 py-0.5 rounded border border-sepia-400 shrink-0">
-              gemini-3.5-flash-lite
-            </span>
           </div>
-          <div class="flex items-center gap-1 sm:gap-2 font-mono shrink-0">
-            <button type="button" id="compendiumActiveBadge" onclick="openCompendiumConfigModal()" class="hidden text-[10px] bg-crimson-100 border border-crimson-700/45 text-crimson-800 px-1.5 sm:px-2 py-0.5 rounded font-semibold hover:bg-crimson-200/70 transition whitespace-nowrap" title="Compêndio de Monstros (completecompendium.com) sob demanda ativo — clique para configurar">
-              🐉 2E
-            </button>
-            <span id="grimoireActiveBadge" class="hidden text-[10px] bg-tsrblue-100 border border-tsrblue-700/50 text-tsrblue-800 px-1.5 sm:px-2 py-0.5 rounded font-semibold whitespace-nowrap">
-              📚 Grimório
-            </span>
-            <button type="button" onclick="openPartyExploreModal()" class="text-[10px] bg-amber-100 hover:bg-amber-200/70 border border-amber-700/45 text-amber-900 px-1.5 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Ordem de Marcha, Fontes de Luz e Relógio de Exploração">
-              🔦 <span class="hidden sm:inline">Marcha</span>
-            </button>
-            <button type="button" id="maturityActiveBadge" onclick="openMaturityPickerModal()" class="hidden text-[10px] bg-parchment-50 hover:bg-parchment-300 border border-sepia-500 text-sepia-900 px-1.5 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Tom / Maturidade ativa da campanha — clique para alterar">
-              ⚔ Padrão
-            </button>
-            <button type="button" onclick="openRestModal()" class="text-[10px] bg-tsrblue-100 hover:bg-tsrblue-200/70 border border-tsrblue-700/45 text-tsrblue-800 px-1.5 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Descanso AD&D 2E (PV, habilidades diárias e magias)">
-              🌙 <span class="hidden sm:inline">Descanso</span>
-            </button>
-            <button type="button" onclick="openPartyLootModal()" class="text-[10px] bg-parchment-50 hover:bg-parchment-300 border border-sepia-500 text-sepia-900 px-1.5 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Baú & Tesouro Compartilhado do Grupo">
-              💰 <span class="hidden sm:inline">Baú</span>
-            </button>
-            <button type="button" onclick="toggleChronicleSearchBar()" class="text-[10px] bg-parchment-50 hover:bg-parchment-300 border border-sepia-400 text-sepia-800 px-1.5 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Buscar na Crônica (offline)">
-              🔍
-            </button>
-            <button type="button" onclick="openReaderPrefsModal()" class="text-[10px] bg-parchment-50 hover:bg-parchment-300 border border-sepia-400 text-sepia-800 px-1.5 py-0.5 rounded font-bold transition whitespace-nowrap" title="Tema Noturno, Tamanho da Fonte, Som dos Dados e Vibração">
-              Aa
-            </button>
-            <button type="button" id="btnQuickCombatMenu" onclick="openStandaloneCombatModal()" class="text-[10px] bg-crimson-700/10 hover:bg-crimson-700/20 border border-crimson-700/45 text-crimson-800 px-1.5 sm:px-2 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Abrir Menu Tático de Combate (4 opções AD&D 2E)">
-              ⚔ Combate
-            </button>
-            <button id="btnClearChat" class="text-[10.5px] sm:text-[11px] text-sepia-600 hover:text-crimson-700 transition whitespace-nowrap px-0.5" title="Limpar crônica da mesa">
-              Limpar
-            </button>
+
+          <div class="flex-1 min-w-0 flex items-center gap-1">
+            <button type="button" id="btnTableBarLeft" onclick="scrollTableToolbar(-170)" class="hidden shrink-0 btn-bronze px-1 py-0.5 rounded text-[11px] font-mono font-bold leading-none" title="Deslizar botões para a esquerda">‹</button>
+            <div id="tableToolbarScroll" class="flex-1 min-w-0 flex items-center gap-1 sm:gap-1.5 font-mono overflow-x-auto flex-nowrap no-scrollbar scroll-smooth py-0.5">
+              <span id="activeModelBadge" class="hidden sm:inline-block shrink-0 text-[10px] text-sepia-700 bg-parchment-50 px-2 py-0.5 rounded border border-sepia-400 whitespace-nowrap">
+                gemini-3.5-flash-lite
+              </span>
+              <button type="button" id="compendiumActiveBadge" onclick="openCompendiumConfigModal()" class="hidden shrink-0 text-[10px] bg-crimson-100 border border-crimson-700/45 text-crimson-800 px-1.5 sm:px-2 py-0.5 rounded font-semibold hover:bg-crimson-200/70 transition whitespace-nowrap" title="Compêndio de Monstros (completecompendium.com) sob demanda ativo — clique para configurar">
+                🐉 2E
+              </button>
+              <span id="grimoireActiveBadge" class="hidden shrink-0 text-[10px] bg-tsrblue-100 border border-tsrblue-700/50 text-tsrblue-800 px-1.5 sm:px-2 py-0.5 rounded font-semibold whitespace-nowrap">
+                📚 Grimório
+              </span>
+              <button type="button" onclick="openPartyExploreModal()" class="shrink-0 text-[10px] bg-amber-100 hover:bg-amber-200/70 border border-amber-700/45 text-amber-900 px-1.5 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Ordem de Marcha, Fontes de Luz e Relógio de Exploração">
+                🔦 <span class="hidden sm:inline">Marcha</span>
+              </button>
+              <button type="button" id="maturityActiveBadge" onclick="openMaturityPickerModal()" class="hidden shrink-0 text-[10px] bg-parchment-50 hover:bg-parchment-300 border border-sepia-500 text-sepia-900 px-1.5 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Tom / Maturidade ativa da campanha — clique para alterar">
+                ⚔ Padrão
+              </button>
+              <button type="button" onclick="openRestModal()" class="shrink-0 text-[10px] bg-tsrblue-100 hover:bg-tsrblue-200/70 border border-tsrblue-700/45 text-tsrblue-800 px-1.5 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Descanso AD&D 2E (PV, habilidades diárias e magias)">
+                🌙 <span class="hidden sm:inline">Descanso</span>
+              </button>
+              <button type="button" onclick="openPartyLootModal()" class="shrink-0 text-[10px] bg-parchment-50 hover:bg-parchment-300 border border-sepia-500 text-sepia-900 px-1.5 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Baú & Tesouro Compartilhado do Grupo">
+                💰 <span class="hidden sm:inline">Baú</span>
+              </button>
+              <button type="button" onclick="toggleChronicleSearchBar()" class="shrink-0 text-[10px] bg-parchment-50 hover:bg-parchment-300 border border-sepia-400 text-sepia-800 px-1.5 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Buscar na Crônica (offline)">
+                🔍
+              </button>
+              <button type="button" onclick="openReaderPrefsModal()" class="shrink-0 text-[10px] bg-parchment-50 hover:bg-parchment-300 border border-sepia-400 text-sepia-800 px-1.5 py-0.5 rounded font-bold transition whitespace-nowrap" title="Tema Noturno, Tamanho da Fonte, Som dos Dados e Vibração">
+                Aa
+              </button>
+              <button type="button" id="btnQuickCombatMenu" onclick="openStandaloneCombatModal()" class="shrink-0 text-[10px] bg-crimson-700/10 hover:bg-crimson-700/20 border border-crimson-700/45 text-crimson-800 px-1.5 sm:px-2 py-0.5 rounded font-semibold transition whitespace-nowrap" title="Abrir Menu Tático de Combate (4 opções AD&D 2E)">
+                ⚔ Combate
+              </button>
+              <button id="btnClearChat" class="shrink-0 text-[10.5px] sm:text-[11px] text-sepia-600 hover:text-crimson-700 transition whitespace-nowrap px-0.5" title="Limpar crônica da mesa">
+                Limpar
+              </button>
+            </div>
+            <button type="button" id="btnTableBarRight" onclick="scrollTableToolbar(170)" class="hidden shrink-0 btn-bronze px-1 py-0.5 rounded text-[11px] font-mono font-bold leading-none" title="Deslizar botões para a direita">›</button>
           </div>
+
+          <button type="button" id="btnToggleToolsPanel" onclick="toggleToolsPanel()" class="hidden lg:inline-flex items-center gap-1 shrink-0 btn-bronze text-[10px] font-mono px-1.5 py-0.5 rounded whitespace-nowrap" title="Recolher painel direito (Rolador 2E, Grimório e Compêndio) para ampliar a Mesa">
+            🎲 ▸
+          </button>
         </div>
 
         <!-- Barra Online do Grupo (Party Bar enxuta: 1 linha controles + 1 linha scroll horizontal dos jogadores) -->
@@ -1314,6 +1329,7 @@
           <div class="flex items-center gap-1 font-mono shrink-0">
             <button type="button" id="btnToggleDiceSound" onclick="toggleDiceSoundPref()" class="btn-bronze px-1.5 py-0.5 rounded text-[10px]" title="Ativar/desativar som de dados (Web Audio local)">🔇</button>
             <button type="button" onclick="openRollHistoryModal()" class="btn-bronze px-1.5 py-0.5 rounded text-[10px]" title="Histórico local das últimas 25 rolagens">📜 Hist.</button>
+            <button type="button" onclick="toggleToolsPanel()" class="hidden lg:inline-flex btn-bronze px-1.5 py-0.5 rounded text-[10px] font-bold" title="Recolher este painel lateral para ampliar a Mesa">▸</button>
           </div>
         </div>
 
@@ -1879,7 +1895,9 @@
       diceSound: false,
       vibrate: true,
       autoSendRolls: true,
-      autoRollEnemyAttacks: true
+      autoRollEnemyAttacks: true,
+      toolsCollapsed: false,
+      nwpCollapsed: false
     };
 
     function loadUiPrefs() {
@@ -1893,7 +1911,9 @@
             diceSound: Boolean(p.diceSound),
             vibrate: p.vibrate !== false,
             autoSendRolls: p.autoSendRolls !== false,
-            autoRollEnemyAttacks: p.autoRollEnemyAttacks !== false
+            autoRollEnemyAttacks: p.autoRollEnemyAttacks !== false,
+            toolsCollapsed: Boolean(p.toolsCollapsed),
+            nwpCollapsed: Boolean(p.nwpCollapsed)
           };
         }
       } catch {}
@@ -1931,6 +1951,77 @@
       }
       const autoSendChk = document.getElementById('rollerAutoSendChk');
       if (autoSendChk) autoSendChk.checked = uiPrefs.autoSendRolls !== false;
+      applyDesktopToolsCollapse();
+      applyNwpCollapseUI();
+    }
+
+    function applyNwpCollapseUI() {
+      const wrap = document.getElementById('nwpSkillsWrap');
+      const icon = document.getElementById('nwpToggleIcon');
+      const collapsed = Boolean(uiPrefs.nwpCollapsed);
+      if (wrap) wrap.classList.toggle('hidden', collapsed);
+      if (icon) icon.textContent = collapsed ? '▸' : '▾';
+    }
+
+    function toggleNwpSkillsPanel(forceExpand = false) {
+      uiPrefs.nwpCollapsed = forceExpand ? false : !uiPrefs.nwpCollapsed;
+      saveUiPrefs();
+    }
+
+    function applyDesktopToolsCollapse() {
+      const collapsed = Boolean(uiPrefs.toolsCollapsed);
+      const colTools = document.getElementById('col-tools');
+      const colTable = document.getElementById('col-table');
+      const toggleBtn = document.getElementById('btnToggleToolsPanel');
+
+      if (colTools) {
+        colTools.classList.toggle('lg:hidden', collapsed);
+        colTools.classList.toggle('lg:flex', !collapsed);
+      }
+      if (colTable) {
+        colTable.classList.toggle('lg:col-span-9', collapsed);
+        colTable.classList.toggle('lg:col-span-6', !collapsed);
+      }
+      if (toggleBtn) {
+        toggleBtn.textContent = collapsed ? '◂ 🎲' : '🎲 ▸';
+        toggleBtn.title = collapsed
+          ? 'Mostrar painel direito (Rolador 2E, Grimório e Compêndio)'
+          : 'Recolher painel direito (Rolador 2E, Grimório e Compêndio) para ampliar a Mesa';
+        toggleBtn.classList.toggle('btn-tsrblue', collapsed);
+        toggleBtn.classList.toggle('btn-bronze', !collapsed);
+      }
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => updateTableToolbarScrollIndicators());
+      } else {
+        updateTableToolbarScrollIndicators();
+      }
+    }
+
+    function toggleToolsPanel() {
+      uiPrefs.toolsCollapsed = !uiPrefs.toolsCollapsed;
+      saveUiPrefs();
+      showToast(uiPrefs.toolsCollapsed
+        ? 'Painel direito recolhido — área da Mesa ampliada.'
+        : 'Painel direito (Rolador 2E & Livros) exibido.'
+      );
+    }
+
+    function scrollTableToolbar(deltaPx) {
+      const strip = document.getElementById('tableToolbarScroll');
+      if (!strip) return;
+      strip.scrollBy({ left: deltaPx, behavior: 'smooth' });
+      setTimeout(updateTableToolbarScrollIndicators, 180);
+    }
+
+    function updateTableToolbarScrollIndicators() {
+      const strip = document.getElementById('tableToolbarScroll');
+      const btnL = document.getElementById('btnTableBarLeft');
+      const btnR = document.getElementById('btnTableBarRight');
+      if (!strip || !btnL || !btnR) return;
+      const maxScroll = strip.scrollWidth - strip.clientWidth;
+      const hasOverflow = maxScroll > 4;
+      btnL.classList.toggle('hidden', !hasOverflow || strip.scrollLeft <= 2);
+      btnR.classList.toggle('hidden', !hasOverflow || strip.scrollLeft >= maxScroll - 2);
     }
 
     let _sharedAudioCtx = null;
@@ -2142,6 +2233,7 @@
         badge.textContent = getActiveModel();
         badge.title = `Perfil: ${getContextLimits().label} | Tokens hoje: ${(aiUsageStats.dayTotal || 0).toLocaleString('pt-BR')} (${aiUsageStats.dayCalls || 0} chamadas)`;
       }
+      updateTableToolbarScrollIndicators();
     }
 
 
@@ -6763,7 +6855,10 @@ ${transcript}`
       tempChar.ac = Math.max(-10, Math.min(10, tpl.ac + getDexMods(tempChar.attributes.DES).def));
       tempChar.thac0 = computeCombinedThac0(tempChar);
       tempChar.saves = computeCombinedSaves(tempChar);
-      tempChar.spellSlots = computeCombinedSpellSlots(tempChar);
+      const detGenSlots = computeCombinedSpellSlotsDetailed(tempChar);
+      tempChar.spellSlots = detGenSlots.total;
+      tempChar.spellSlotsArcane = detGenSlots.arcane;
+      tempChar.spellSlotsDivine = detGenSlots.divine;
       tempChar.spells = buildDefaultSpellsForChar(tempChar);
       const rLangGen = ADND2E_RACE_DATA[tpl.race]?.racialLang;
       tempChar.languages = rLangGen ? `Comum, ${rLangGen}` : 'Comum';
@@ -7139,12 +7234,12 @@ ${transcript}`
         }
       } else if (charClass === 'Clérigo' || charClass === 'Druida') {
         slots = [...PRIEST_SPELL_SLOTS_TABLE[idx]];
-        const wis = Math.max(3, Math.min(18, parseInt(wisScore, 10) || 10));
+        const wis = Math.max(3, Math.min(19, parseInt(wisScore, 10) || 10));
         const wisBonuses = [
-          wis >= 14 ? 2 : (wis >= 13 ? 1 : 0),
+          wis >= 19 ? 3 : (wis >= 14 ? 2 : (wis >= 13 ? 1 : 0)),
           wis >= 16 ? 2 : (wis >= 15 ? 1 : 0),
           wis >= 17 ? 1 : 0,
-          wis >= 18 ? 1 : 0
+          wis >= 19 ? 2 : (wis >= 18 ? 1 : 0)
         ];
         for (let i = 0; i < 4; i++) {
           if (slots[i] > 0) slots[i] += wisBonuses[i];
@@ -7470,7 +7565,7 @@ ${transcript}`
         c.attributes[k] = Math.max(3, Math.min(19, (parseInt(c.attributes[k], 10) || 10) + delta));
       }
       c.agingApplied = br.key;
-      if (state.autoSyncSheet !== false) syncCharacterDerivedStats('CON', prev);
+      if (state.autoSyncSheet !== false) syncCharacterDerivedStats('aging', prev);
       else { renderAll(); saveState(); }
       showToast(`👴 Envelhecimento (${br.label}) aplicado: ${br.note}`);
     }
@@ -8763,7 +8858,10 @@ ${transcript}`
         const newMax = ensureHpRollsValid(c, false);
         c.hpMax = newMax;
         c.hp = wasFull ? newMax : Math.max(-10, Math.min(newMax, (c.hp || 1) + (newMax - oldMax)));
-        c.spellSlots = computeCombinedSpellSlots(c);
+        const detFixSlots = computeCombinedSpellSlotsDetailed(c);
+      c.spellSlots = detFixSlots.total;
+      c.spellSlotsArcane = detFixSlots.arcane;
+      c.spellSlotsDivine = detFixSlots.divine;
         c.thiefSkills = computeCombinedThiefSkills(c);
         c.abilities = buildAutoAbilitiesText(c);
       }
@@ -9033,12 +9131,92 @@ ${transcript}`
       if (showFeedback) showToast('Habilidades Raciais, Classe & Armas sincronizadas.');
     }
 
+    function getProfSlotCost(p) {
+      if (!p || /gr[áa]tis/i.test(p.name || '')) return 0;
+      return Math.max(1, parseInt(p.slots, 10) || 1);
+    }
+
+    function normalizeProfKey(name) {
+      return normalizeText(String(name || '').replace(/\(\s*gr[áa]tis\s*\)/gi, '')).trim();
+    }
+
     function applyDefaultClassProficiencies(showFeedback = false) {
-      state.character.proficiencies = buildDefaultProfsForChar(state.character);
+      const c = state.character;
+      if (!Array.isArray(c.proficiencies)) c.proficiencies = [];
+      const maxSlots = computeCombinedProficiencySlots(c).nwpSlots;
+      let usedSlots = c.proficiencies.reduce((sum, p) => sum + getProfSlotCost(p), 0);
+      let remaining = maxSlots - usedSlots;
+
+      if (remaining <= 0) {
+        if (showFeedback) {
+          showToast(`Sem espaços livres (${usedSlots}/${maxSlots} slots). Remova alguma perícia se quiser preencher novas.`, true);
+        }
+        return;
+      }
+
+      const existingKeys = new Set(c.proficiencies.map(p => normalizeProfKey(p.name)));
+      const entries = getActiveClassEntries(c, true);
+      const candidates = [];
+      const seenCand = new Set();
+
+      // 1º: Perícias recomendadas diretas das classes ativas
+      for (const cl of entries) {
+        for (const p of (ADND2E_CLASS_DATA[cl.name]?.defaultProfs || [])) {
+          const k = normalizeProfKey(p.name);
+          if (!seenCand.has(k)) {
+            seenCand.add(k);
+            const catItem = ADND2E_NWP_CATALOG.find(item => normalizeProfKey(item.name) === k);
+            const slots = /gr[áa]tis/i.test(p.name) ? 0 : (parseInt(p.slots, 10) || (catItem ? catItem.slots : 1));
+            candidates.push({ ...p, slots: slots || 1, _isFree: /gr[áa]tis/i.test(p.name) });
+          }
+        }
+      }
+
+      // 2º: Complemento do catálogo oficial da categoria da(s) classe(s) se ainda restarem espaços
+      const groupToCat = { warrior: 'Guerreiro', wizard: 'Mago', priest: 'Sacerdote', rogue: 'Ladino' };
+      const allowedCats = new Set(entries.map(cl => groupToCat[ADND2E_CLASS_DATA[cl.name]?.group] || 'Geral'));
+      for (const item of ADND2E_NWP_CATALOG) {
+        if (!allowedCats.has(item.cat)) continue;
+        const k = normalizeProfKey(item.name);
+        if (!seenCand.has(k)) {
+          seenCand.add(k);
+          candidates.push({ name: item.name, attr: item.attr, mod: item.mod, slots: item.slots || 1, _isFree: false });
+        }
+      }
+
+      let addedCount = 0;
+      for (const cand of candidates) {
+        const k = normalizeProfKey(cand.name);
+        if (existingKeys.has(k)) continue;
+        const cost = cand._isFree ? 0 : (parseInt(cand.slots, 10) || 1);
+        if (cost > remaining) continue;
+        c.proficiencies.push({
+          name: cand.name,
+          attr: cand.attr,
+          mod: parseInt(cand.mod, 10) || 0,
+          slots: cand._isFree ? 1 : cost
+        });
+        existingKeys.add(k);
+        usedSlots += cost;
+        remaining -= cost;
+        addedCount++;
+        if (remaining <= 0) break;
+      }
+
+      if (addedCount === 0) {
+        if (showFeedback) {
+          showToast(`Nenhuma perícia recomendada coube nos ${remaining} espaço(s) restante(s) (${usedSlots}/${maxSlots} slots). Use 📋 Lista para escolher outras.`, true);
+        }
+        return;
+      }
+
+      if (uiPrefs.nwpCollapsed) toggleNwpSkillsPanel(true);
       renderProficiencies();
       renderRollerSelect();
       saveState();
-      if (showFeedback) showToast(`Perícias Não-Bélicas atualizadas para ${getCharacterClassDisplay(state.character)}.`);
+      if (showFeedback) {
+        showToast(`+${addedCount} perícia(s) recomendada(s) adicionada(s) sem apagar as suas (${usedSlots}/${maxSlots} slots).`);
+      }
     }
 
     function updateAutoSyncUI() {
@@ -9055,9 +9233,13 @@ ${transcript}`
 
     function toggleAutoSyncSheet() {
       state.autoSyncSheet = state.autoSyncSheet === false ? true : false;
+      if (state.autoSyncSheet) {
+        state.character.spellSlotsManual = false;
+      }
       saveState();
       updateAutoSyncUI();
       renderAttributes();
+      renderSpells();
       showToast(state.autoSyncSheet
         ? 'Sincronização automática da ficha ATIVADA (inclui mínimos de atributos).'
         : 'Modo Manual ATIVADO (alterações livres sem restrições automáticas).'
@@ -9095,7 +9277,7 @@ ${transcript}`
       const raceInfo = ADND2E_RACE_DATA[c.race] || ADND2E_RACE_DATA['Humano'];
 
       // 1. Movimento pela Raça + Carga (Encumbrance)
-      if (['race', 'class', 'FOR', 'weight', 'armor'].includes(trigger)) {
+      if (['race', 'class', 'FOR', 'weight', 'armor', 'aging'].includes(trigger)) {
         const enc = computeEncumbranceInfo(c);
         if (c.move !== enc.mv) {
           c.move = enc.mv;
@@ -9136,7 +9318,7 @@ ${transcript}`
       }
 
       // 4. PV Máximo e Atual
-      if (['class', 'level', 'CON', 'classMode', 'race'].includes(trigger)) {
+      if (['class', 'level', 'CON', 'classMode', 'race', 'aging'].includes(trigger)) {
         const oldMax = c.hpMax || 1;
         const wasFull = c.hp >= oldMax;
         const forceReroll = trigger === 'class' || (trigger === 'classMode' && prev.rerollHp);
@@ -9152,7 +9334,7 @@ ${transcript}`
       }
 
       // 5. CA reativa à Armadura, Escudo e Ajuste Defensivo da Destreza
-      if (trigger === 'armor' || trigger === 'DES' || trigger === 'race') {
+      if (trigger === 'armor' || trigger === 'DES' || trigger === 'race' || trigger === 'aging') {
         const calcAc = computeArmorAC(c);
         if (c.ac !== calcAc) {
           c.ac = calcAc;
@@ -9164,7 +9346,7 @@ ${transcript}`
       if (!characterIsWarrior(c, false) || c.attributes.FOR < 18) c.strExc = '';
 
       // 7. Espaços de Magia combinados (com separação Arcano / Divino)
-      if (['class', 'level', 'SAB', 'classMode', 'race'].includes(trigger)) {
+      if (['class', 'level', 'SAB', 'classMode', 'race', 'aging'].includes(trigger)) {
         const detSlots = computeCombinedSpellSlotsDetailed(c);
         const newSlots = detSlots.total;
         const totalSlots = newSlots.reduce((a, b) => a + b, 0);
@@ -9172,6 +9354,7 @@ ${transcript}`
         c.spellSlots = newSlots;
         c.spellSlotsArcane = detSlots.arcane;
         c.spellSlotsDivine = detSlots.divine;
+        c.spellSlotsManual = false;
 
         if (trigger === 'class' || trigger === 'classMode') {
           if (totalSlots > 0 && (!c.spells || c.spells.length === 0 || trigger === 'class')) {
@@ -9192,7 +9375,7 @@ ${transcript}`
       }
 
       // 9. Habilidades de Ladrão / Bardo / Ranger (%) — preserva pontos gastos e reaplica Raça, DES e Armadura
-      if (['race', 'class', 'level', 'DES', 'classMode', 'armor'].includes(trigger)) {
+      if (['race', 'class', 'level', 'DES', 'classMode', 'armor', 'aging'].includes(trigger)) {
         if (trigger === 'class' || trigger === 'classMode') {
           c.thiefSkillsManual = false;
           c.thiefSkillPoints = buildDefaultThiefPointsForChar(c);
@@ -9214,7 +9397,7 @@ ${transcript}`
       }
 
       // 10. Habilidades Raciais, Classe & Armas
-      if (['race', 'class', 'level', 'INT', 'classMode'].includes(trigger)) {
+      if (['race', 'class', 'level', 'INT', 'classMode', 'aging'].includes(trigger)) {
         c.abilities = buildAutoAbilitiesText(c);
       }
 
@@ -13317,22 +13500,15 @@ ${sampleText}`
       }
 
       // Memorizar na ficha
-      const det = computeCombinedSpellSlotsDetailed(c);
       const tradition = sp.tradition || inferSpellTradition(sp.name, c);
       if (state.autoSyncSheet !== false) {
-        const maxForCircle = (det.hasArcane && det.hasDivine)
-          ? ((tradition === 'Divina' ? det.divine[sp.circle - 1] : det.arcane[sp.circle - 1]) || 0)
-          : ((c.spellSlots?.[sp.circle - 1]) || 0);
-        const curCount = (c.spells || []).filter(x =>
-          (parseInt(x.circle, 10) || 1) === sp.circle &&
-          (!(det.hasArcane && det.hasDivine) || (x.tradition || inferSpellTradition(x.name, c)) === tradition)
-        ).length;
-        if (maxForCircle === 0) {
+        const cap = checkSpellMemorizationCapacity(c, sp.circle, tradition);
+        if (cap.maxForCircle === 0) {
           showToast(`Sua classe ainda não possui espaços de ${sp.circle}º círculo (${tradition}). Use ✋ Manual para adicionar mesmo assim.`, true);
           return;
         }
-        if (curCount >= maxForCircle) {
-          showToast(`Limite atingido: ${curCount}/${maxForCircle} espaços de ${sp.circle}º círculo (${tradition}).`, true);
+        if (cap.curCount >= cap.maxForCircle) {
+          showToast(`Limite atingido: ${cap.curCount}/${cap.maxForCircle} espaços de ${sp.circle}º círculo (${tradition}).`, true);
           return;
         }
       }
@@ -15279,6 +15455,7 @@ ${sampleText}`
         badge.title = `Maturidade ativa: ${prof.label} — clique para alterar`;
         badge.classList.remove('hidden');
       }
+      updateTableToolbarScrollIndicators();
     }
 
     function openMaturityPickerModal() {
@@ -16556,6 +16733,11 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       renderActiveEffectsBar();
       renderQuickMacrosBar();
       renderChat();
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => updateTableToolbarScrollIndicators());
+      } else {
+        updateTableToolbarScrollIndicators();
+      }
     }
 
     function renderAttributes() {
@@ -16835,68 +17017,247 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       executeFullRoundWeaponAttack(w, modVal, acVal, {});
     }
 
+    let spellListFilter = { tradition: 'all', circle: 0 };
+
+    function setSpellTraditionFilter(trad) {
+      spellListFilter.tradition = ['Arcana', 'Divina'].includes(trad) ? trad : 'all';
+      const tradSel = document.getElementById('newSpellTradition');
+      if (tradSel && (spellListFilter.tradition === 'Arcana' || spellListFilter.tradition === 'Divina')) {
+        tradSel.value = spellListFilter.tradition;
+      }
+      renderSpells();
+    }
+
+    function setSpellCircleFilter(circle) {
+      const n = parseInt(circle, 10) || 0;
+      spellListFilter.circle = (n >= 1 && n <= 9) ? n : 0;
+      const circleSel = document.getElementById('newSpellCircle');
+      if (circleSel && spellListFilter.circle > 0) {
+        circleSel.value = String(spellListFilter.circle);
+      }
+      renderSpells();
+    }
+
+    function getCharacterSplitSpellSlots(c = state.character) {
+      const det = computeCombinedSpellSlotsDetailed(c);
+      const ensure9 = (arr, fallback) => {
+        if (Array.isArray(arr) && arr.length === 9) return arr.map(v => Math.max(0, parseInt(v, 10) || 0));
+        return [...fallback];
+      };
+      let arcane, divine;
+      if (state.autoSyncSheet !== false && !c.spellSlotsManual) {
+        arcane = [...det.arcane];
+        divine = [...det.divine];
+        c.spellSlots = [...det.total];
+      } else {
+        arcane = ensure9(c.spellSlotsArcane, det.arcane);
+        divine = ensure9(c.spellSlotsDivine, det.divine);
+        if (det.hasArcane && arcane.every(v => v === 0)) arcane = [...det.arcane];
+        if (det.hasDivine && divine.every(v => v === 0)) divine = [...det.divine];
+      }
+      c.spellSlotsArcane = arcane;
+      c.spellSlotsDivine = divine;
+      return { det, arcane, divine };
+    }
+
+    function checkSpellMemorizationCapacity(c, circle, tradition) {
+      const { det, arcane, divine } = getCharacterSplitSpellSlots(c);
+      const isDual = det.hasArcane && det.hasDivine;
+      const trad = tradition || 'Arcana';
+      const maxForCircle = isDual
+        ? ((trad === 'Divina' ? divine[circle - 1] : arcane[circle - 1]) || 0)
+        : (det.hasDivine && !det.hasArcane
+            ? (divine[circle - 1] || 0)
+            : (det.hasArcane && !det.hasDivine
+                ? (arcane[circle - 1] || 0)
+                : ((c.spellSlots?.[circle - 1]) || 0)));
+      const curCount = (c.spells || []).filter(x =>
+        (parseInt(x.circle, 10) || 1) === circle &&
+        (!isDual || (x.tradition || inferSpellTradition(x.name, c)) === trad)
+      ).length;
+      return { maxForCircle, curCount, isDual, tradition: trad };
+    }
+
     function renderSpells() {
       const c = state.character;
       const grid = document.getElementById('spellSlotsGrid');
       const splitBox = document.getElementById('spellSlotsSplitInfo');
       const tradSel = document.getElementById('newSpellTradition');
-      const det = computeCombinedSpellSlotsDetailed(c);
-      const slots = c.spellSlots || det.total;
+      const filterBar = document.getElementById('spellsFilterBar');
+      const list = document.getElementById('spellsList');
+      if (!grid || !list) return;
+
+      const { det, arcane, divine } = getCharacterSplitSpellSlots(c);
+      const isDualTradition = det.hasArcane && det.hasDivine;
+      const slots = isDualTradition
+        ? arcane.map((v, i) => v + (divine[i] || 0))
+        : (Array.isArray(c.spellSlots) && c.spellSlots.length === 9 ? c.spellSlots : det.total);
+
       const nonCasterBanner = document.getElementById('nonCasterSpellsBanner');
       if (nonCasterBanner) {
         const hasAnyMagic = slots.some(v => v > 0) || (c.spells || []).length > 0;
         nonCasterBanner.classList.toggle('hidden', hasAnyMagic);
       }
 
-      if (splitBox && tradSel) {
-        if (det.hasArcane && det.hasDivine) {
-          const fmtRow = (arr) => arr.map((v, i) => v > 0 ? `${i + 1}º:${v}` : '').filter(Boolean).join(' • ');
-          splitBox.innerHTML = `
-            <div><strong>✨ Arcano (Nv.${getCasterLevelForSpell(c, { tradition: 'Arcana' })}):</strong> ${fmtRow(det.arcane)}</div>
-            <div><strong>✝ Divino (Nv.${getCasterLevelForSpell(c, { tradition: 'Divina' })}):</strong> ${fmtRow(det.divine)}</div>
+      if (splitBox) splitBox.classList.add('hidden');
+      if (tradSel) tradSel.classList.toggle('hidden', !isDualTradition);
+
+      const annotatedSpells = (c.spells || []).map((sp, origIdx) => ({
+        sp,
+        origIdx,
+        circle: Math.max(1, Math.min(9, parseInt(sp.circle, 10) || 1)),
+        trad: sp.tradition || inferSpellTradition(sp.name, c)
+      }));
+
+      const renderSlotRow = (slotArr, maxCircles, traditionKey, headerHtml = '', borderCls = '') => {
+        const colsCls = maxCircles === 7 ? 'grid-cols-7' : 'grid-cols-9';
+        const cells = [];
+        for (let i = 0; i < maxCircles; i++) {
+          const val = parseInt(slotArr[i], 10) || 0;
+          const memCount = annotatedSpells.filter(it =>
+            it.circle === i + 1 && (!traditionKey || it.trad === traditionKey)
+          ).length;
+          const over = val > 0 && memCount > val;
+          const tradArg = traditionKey ? `'${traditionKey}'` : 'null';
+          const lblColor = over
+            ? 'text-crimson-700'
+            : (traditionKey === 'Divina' ? 'text-amber-900' : 'text-tsrblue-800');
+          cells.push(`
+            <div>
+              <label class="text-[9px] ${lblColor} font-bold block" title="Memorizadas (${traditionKey || 'Total'}): ${memCount} / ${val} espaços">${i + 1}º</label>
+              <input type="number" min="0" max="15" value="${val}" onchange="updateSpellSlot(${i}, this.value, ${tradArg})" class="input-parchment w-full text-center rounded py-0.5 text-[11px] font-bold ${over ? 'border-crimson-700' : ''}" />
+            </div>
+          `);
+        }
+        if (headerHtml) {
+          return `
+            <div class="bg-parchment-50/85 border ${borderCls} rounded p-1.5 space-y-1">
+              <div class="flex items-center justify-between text-[10px]">${headerHtml}</div>
+              <div class="grid ${colsCls} gap-1 text-center">${cells.join('')}</div>
+            </div>
           `;
-          splitBox.classList.remove('hidden');
-          tradSel.classList.remove('hidden');
+        }
+        return `<div class="grid ${colsCls} gap-1 text-center">${cells.join('')}</div>`;
+      };
+
+      if (isDualTradition) {
+        const arcLvl = getCasterLevelForSpell(c, { tradition: 'Arcana' });
+        const divLvl = getCasterLevelForSpell(c, { tradition: 'Divina' });
+        const arcMem = annotatedSpells.filter(it => it.trad === 'Arcana').length;
+        const arcTot = arcane.reduce((a, b) => a + b, 0);
+        const divMem = annotatedSpells.filter(it => it.trad === 'Divina').length;
+        const divTot = divine.slice(0, 7).reduce((a, b) => a + b, 0);
+        grid.innerHTML =
+          renderSlotRow(
+            arcane, 9, 'Arcana',
+            `<span class="font-bold text-tsrblue-800">✨ Arcano (Nv.${arcLvl})</span><span class="text-[9.5px] text-sepia-700">${arcMem}/${arcTot} mem.</span>`,
+            'border-tsrblue-700/35'
+          ) +
+          renderSlotRow(
+            divine, 7, 'Divina',
+            `<span class="font-bold text-amber-900">✝ Divino (Nv.${divLvl})</span><span class="text-[9.5px] text-sepia-700">${divMem}/${divTot} mem.</span>`,
+            'border-amber-700/40'
+          );
+      } else if (det.hasDivine && !det.hasArcane) {
+        grid.innerHTML = renderSlotRow(slots, 7, 'Divina');
+      } else {
+        grid.innerHTML = renderSlotRow(slots, 9, det.hasArcane ? 'Arcana' : null);
+      }
+
+      // Controle da barra de filtros (Tradição + Círculo)
+      const hasBothInList = annotatedSpells.some(it => it.trad === 'Arcana') && annotatedSpells.some(it => it.trad === 'Divina');
+      const showTradFilter = isDualTradition || hasBothInList;
+      if (!showTradFilter && spellListFilter.tradition !== 'all') {
+        spellListFilter.tradition = 'all';
+      }
+
+      const byTradition = spellListFilter.tradition === 'all'
+        ? annotatedSpells
+        : annotatedSpells.filter(it => it.trad === spellListFilter.tradition);
+
+      const circleCounts = new Map();
+      for (const it of byTradition) {
+        circleCounts.set(it.circle, (circleCounts.get(it.circle) || 0) + 1);
+      }
+      if (spellListFilter.circle > 0 && !circleCounts.has(spellListFilter.circle)) {
+        spellListFilter.circle = 0;
+      }
+
+      if (filterBar) {
+        if (!annotatedSpells.length && !showTradFilter) {
+          filterBar.classList.add('hidden');
+          filterBar.innerHTML = '';
         } else {
-          splitBox.classList.add('hidden');
-          tradSel.classList.add('hidden');
+          filterBar.classList.remove('hidden');
+          let barHtml = '';
+
+          if (showTradFilter) {
+            const arcCount = annotatedSpells.filter(it => it.trad === 'Arcana').length;
+            const divCount = annotatedSpells.filter(it => it.trad === 'Divina').length;
+            const tBtn = (key, label, activeCls) => {
+              const active = spellListFilter.tradition === key;
+              return `<button type="button" onclick="setSpellTraditionFilter('${key}')" class="flex-1 px-1.5 py-1 rounded border text-[10px] font-bold transition whitespace-nowrap ${
+                active ? activeCls : 'bg-parchment-50 border-sepia-400 text-sepia-800 hover:bg-parchment-200'
+              }">${label}</button>`;
+            };
+            barHtml += `<div class="flex items-center gap-1">
+              ${tBtn('all', `Todas (${annotatedSpells.length})`, 'bg-crimson-700 text-parchment-50 border-crimson-900')}
+              ${tBtn('Arcana', `✨ Arcanas (${arcCount})`, 'bg-tsrblue-700 text-parchment-50 border-tsrblue-800')}
+              ${tBtn('Divina', `✝ Divinas (${divCount})`, 'bg-amber-700 text-parchment-50 border-amber-900')}
+            </div>`;
+          }
+
+          const circlesPresent = Array.from(circleCounts.keys()).sort((a, b) => a - b);
+          if (circlesPresent.length > 0) {
+            const cBtn = (cNum, label) => {
+              const active = spellListFilter.circle === cNum;
+              return `<button type="button" onclick="setSpellCircleFilter(${cNum})" class="shrink-0 px-1.5 py-0.5 rounded border text-[10px] transition whitespace-nowrap ${
+                active
+                  ? 'bg-tsrblue-700 text-parchment-50 border-tsrblue-800 font-bold'
+                  : 'bg-parchment-50 border-sepia-400 text-sepia-800 hover:bg-parchment-200'
+              }">${label}</button>`;
+            };
+            barHtml += `<div class="flex items-center gap-1 overflow-x-auto flex-nowrap no-scrollbar py-0.5">
+              ${cBtn(0, `Todos (${byTradition.length})`)}
+              ${circlesPresent.map(num => cBtn(num, `${num}º (${circleCounts.get(num)})`)).join('')}
+            </div>`;
+          }
+
+          filterBar.innerHTML = barHtml;
         }
       }
 
-      grid.innerHTML = slots.map((val, i) => {
-        const memCount = (c.spells || []).filter(sp => (parseInt(sp.circle, 10) || 1) === i + 1).length;
-        const over = val > 0 && memCount > val;
-        return `
-        <div>
-          <label class="text-[9px] ${over ? 'text-crimson-700' : 'text-tsrblue-800'} font-bold block" title="Memorizadas: ${memCount} / ${val} espaços">${i + 1}º</label>
-          <input type="number" min="0" max="15" value="${val}" onchange="updateSpellSlot(${i}, this.value)" class="input-parchment w-full text-center rounded py-0.5 text-[11px] font-bold ${over ? 'border-crimson-700' : ''}" />
-        </div>
-      `;
-      }).join('');
-
-      const list = document.getElementById('spellsList');
-      if (!c.spells.length) {
+      if (!annotatedSpells.length) {
         list.innerHTML = `<div class="text-[11px] font-mono text-tsrblue-800/70 italic text-center py-1">Nenhuma magia memorizada.</div>`;
         return;
       }
-      list.innerHTML = c.spells.map((sp, idx) => {
+
+      const visibleSpells = byTradition
+        .filter(it => spellListFilter.circle === 0 || it.circle === spellListFilter.circle)
+        .sort((a, b) => (a.circle - b.circle) || a.trad.localeCompare(b.trad) || (a.origIdx - b.origIdx));
+
+      if (!visibleSpells.length) {
+        list.innerHTML = `<div class="text-[11px] font-mono text-sepia-700 italic text-center py-1.5">Nenhuma magia memorizada neste filtro.</div>`;
+        return;
+      }
+
+      list.innerHTML = visibleSpells.map(({ sp, origIdx, trad }) => {
         const safeName = sp.name.replace(/'/g, "\\'");
         const hasCatalog = Boolean(findSpellIndexEntry(sp.name));
-        const trad = sp.tradition || inferSpellTradition(sp.name, c);
-        const tradTag = (det.hasArcane && det.hasDivine)
-          ? `<span class="text-[9px] px-1 rounded ${trad === 'Divina' ? 'bg-amber-100 text-amber-900' : 'bg-tsrblue-100 text-tsrblue-800'}">${trad === 'Divina' ? '✝' : '✨'}</span>`
+        const tradTag = showTradFilter
+          ? `<span class="text-[9px] px-1 rounded ${trad === 'Divina' ? 'bg-amber-100 text-amber-900' : 'bg-tsrblue-100 text-tsrblue-800'}" title="${trad}">${trad === 'Divina' ? '✝' : '✨'}</span>`
           : '';
         return `
           <div class="flex items-center justify-between gap-1 bg-parchment-50 border border-tsrblue-700/30 rounded px-2 py-1 text-xs font-mono">
             <label class="flex items-center gap-1.5 cursor-pointer flex-1 min-w-0 ${sp.cast ? 'line-through opacity-55' : ''}">
-              <input type="checkbox" ${sp.cast ? 'checked' : ''} onchange="toggleSpellCast(${idx})" class="accent-blue-800" />
+              <input type="checkbox" ${sp.cast ? 'checked' : ''} onchange="toggleSpellCast(${origIdx})" class="accent-blue-800" />
               <span class="text-[10px] font-bold text-tsrblue-800">${sp.circle}º</span>
               ${tradTag}
               <span class="truncate" title="${escapeHtml(sp.name)}">${escapeHtml(sp.name)}</span>
             </label>
             <button type="button" onclick="openSpellInfoModal('${safeName}', ${sp.circle})" class="text-[10px] ${hasCatalog ? 'text-tsrblue-700' : 'text-sepia-500'} hover:text-crimson-700 px-1" title="Ver parâmetros oficiais AD&D 2E">📖</button>
-            ${!sp.cast ? `<button type="button" onclick="castMemorizedSpell(${idx})" class="text-[10px] btn-tsrblue px-1.5 py-0.5 rounded" title="Conjurar magia (marca como gasta e envia parâmetros 2E)">✨</button>` : ''}
-            <button type="button" onclick="removeSpell(${idx})" class="text-sepia-500 hover:text-crimson-700 text-[10px] px-1">✕</button>
+            ${!sp.cast ? `<button type="button" onclick="castMemorizedSpell(${origIdx})" class="text-[10px] btn-tsrblue px-1.5 py-0.5 rounded" title="Conjurar magia (marca como gasta e envia parâmetros 2E)">✨</button>` : ''}
+            <button type="button" onclick="removeSpell(${origIdx})" class="text-sepia-500 hover:text-crimson-700 text-[10px] px-1">✕</button>
           </div>
         `;
       }).join('');
@@ -18003,9 +18364,25 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       saveState();
     }
 
-    function updateSpellSlot(idx, val) {
-      if (!state.character.spellSlots) state.character.spellSlots = [0,0,0,0,0,0,0,0,0];
-      state.character.spellSlots[idx] = Math.max(0, Math.min(9, parseInt(val, 10) || 0));
+    function updateSpellSlot(idx, val, tradition = null) {
+      const c = state.character;
+      const cleanVal = Math.max(0, Math.min(15, parseInt(val, 10) || 0));
+      const { det, arcane, divine } = getCharacterSplitSpellSlots(c);
+      if (!Array.isArray(c.spellSlots) || c.spellSlots.length !== 9) c.spellSlots = [...det.total];
+
+      if (tradition === 'Arcana') {
+        arcane[idx] = cleanVal;
+        c.spellSlotsArcane = arcane;
+        c.spellSlots[idx] = (det.hasArcane && det.hasDivine) ? (arcane[idx] + (divine[idx] || 0)) : cleanVal;
+      } else if (tradition === 'Divina') {
+        divine[idx] = cleanVal;
+        c.spellSlotsDivine = divine;
+        c.spellSlots[idx] = (det.hasArcane && det.hasDivine) ? ((arcane[idx] || 0) + divine[idx]) : cleanVal;
+      } else {
+        c.spellSlots[idx] = cleanVal;
+      }
+      c.spellSlotsManual = true;
+      renderSpells();
       saveState();
     }
 
@@ -19956,15 +20333,11 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       const c = state.character;
       const sp = c.spellbook?.[sbIdx];
       if (!sp) return;
-      const det = computeCombinedSpellSlotsDetailed(c);
-      const tradition = inferSpellTradition(sp.name, c);
+      const tradition = sp.tradition || inferSpellTradition(sp.name, c);
       if (state.autoSyncSheet !== false) {
-        const maxForCircle = (det.hasArcane && det.hasDivine)
-          ? ((tradition === 'Divina' ? det.divine[sp.circle - 1] : det.arcane[sp.circle - 1]) || 0)
-          : ((c.spellSlots?.[sp.circle - 1]) || 0);
-        const curCount = (c.spells || []).filter(x => (parseInt(x.circle, 10) || 1) === sp.circle).length;
-        if (maxForCircle === 0 || curCount >= maxForCircle) {
-          showToast(`Limite atingido (${curCount}/${maxForCircle} espaços de ${sp.circle}º círculo).`, true);
+        const cap = checkSpellMemorizationCapacity(c, sp.circle, tradition);
+        if (cap.maxForCircle === 0 || cap.curCount >= cap.maxForCircle) {
+          showToast(`Limite atingido (${cap.curCount}/${cap.maxForCircle} espaços de ${sp.circle}º círculo — ${tradition}).`, true);
           return;
         }
       }
@@ -20375,6 +20748,24 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
     }
 
     function initEvents() {
+      const tableBarStrip = document.getElementById('tableToolbarScroll');
+      if (tableBarStrip) {
+        tableBarStrip.addEventListener('scroll', updateTableToolbarScrollIndicators, { passive: true });
+        tableBarStrip.addEventListener('wheel', (e) => {
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && tableBarStrip.scrollWidth > tableBarStrip.clientWidth + 2) {
+            e.preventDefault();
+            tableBarStrip.scrollLeft += e.deltaY;
+            updateTableToolbarScrollIndicators();
+          }
+        }, { passive: false });
+        if (window.ResizeObserver) {
+          try {
+            new ResizeObserver(() => updateTableToolbarScrollIndicators()).observe(tableBarStrip);
+          } catch {}
+        }
+      }
+      window.addEventListener('resize', updateTableToolbarScrollIndicators);
+
       document.querySelectorAll('.mobile-tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const target = btn.dataset.mobileTab;
@@ -20510,6 +20901,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       });
 
       document.getElementById('btnAddProfToggle').addEventListener('click', () => {
+        if (uiPrefs.nwpCollapsed) toggleNwpSkillsPanel(true);
         document.getElementById('addProfForm').classList.toggle('hidden');
       });
       document.getElementById('profName')?.addEventListener('change', e => {
@@ -20628,18 +21020,12 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         const tradition = (det.hasArcane && det.hasDivine && tradSel) ? tradSel.value : inferSpellTradition(name, c);
 
         if (state.autoSyncSheet !== false) {
-          const maxForCircle = (det.hasArcane && det.hasDivine)
-            ? ((tradition === 'Divina' ? det.divine[circle - 1] : det.arcane[circle - 1]) || 0)
-            : ((c.spellSlots?.[circle - 1]) || 0);
-          const curCount = (c.spells || []).filter(sp =>
-            (parseInt(sp.circle, 10) || 1) === circle &&
-            (!(det.hasArcane && det.hasDivine) || (sp.tradition || inferSpellTradition(sp.name, c)) === tradition)
-          ).length;
-          if (maxForCircle > 0 && curCount >= maxForCircle) {
-            showToast(`Limite atingido: você já memorizou ${curCount}/${maxForCircle} magia(s) de ${circle}º círculo (${tradition}). Use ✋ Manual para exceder.`, true);
+          const cap = checkSpellMemorizationCapacity(c, circle, tradition);
+          if (cap.maxForCircle > 0 && cap.curCount >= cap.maxForCircle) {
+            showToast(`Limite atingido: você já memorizou ${cap.curCount}/${cap.maxForCircle} magia(s) de ${circle}º círculo (${tradition}). Use ✋ Manual para exceder.`, true);
             return;
           }
-          if (maxForCircle === 0) {
+          if (cap.maxForCircle === 0) {
             showToast(`Sua classe ainda não possui espaços de ${circle}º círculo (${tradition}). Use ✋ Manual para adicionar mesmo assim.`, true);
             return;
           }

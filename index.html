@@ -2174,6 +2174,7 @@
       sceneAnchor: { location: '', timeWeather: '', present: '', canonicalFacts: '' },
       adventureBlueprint: '',
       directorBeat: '',
+      campaignDirectives: '',
       activeEffects: [],
       combatTracker: { active: false, round: 0, enemies: [] },
       lastSoloChronicleCount: 0,
@@ -2998,6 +2999,7 @@
             sceneAnchor: state.sceneAnchor || createEmptySceneAnchor(),
             adventureBlueprint: state.adventureBlueprint || '',
             directorBeat: state.directorBeat || '',
+            campaignDirectives: state.campaignDirectives || '',
             activeEffects: state.activeEffects || [],
             combatTracker: state.combatTracker || { active: false, round: 0, enemies: [] }
           });
@@ -3025,6 +3027,7 @@
             sceneAnchor: options.importCurrent ? (state.sceneAnchor || createEmptySceneAnchor()) : createEmptySceneAnchor(),
             adventureBlueprint: options.importCurrent ? (state.adventureBlueprint || '') : '',
             directorBeat: options.importCurrent ? (state.directorBeat || '') : '',
+            campaignDirectives: options.importCurrent ? (state.campaignDirectives || '') : '',
             partyManaged: true,
             partyMembers: isHumanInit ? null : { [mpState.playerId]: true },
             round: 1,
@@ -3119,6 +3122,9 @@
           }
           if (typeof mpState.meta.directorBeat === 'string') {
             state.directorBeat = mpState.meta.directorBeat;
+          }
+          if (typeof mpState.meta.campaignDirectives === 'string') {
+            state.campaignDirectives = mpState.meta.campaignDirectives;
           }
           updateMultiplayerHeaderUI();
           renderPartyBar();
@@ -3502,6 +3508,7 @@
         state.sceneAnchor = { ...createEmptySceneAnchor(), ...(mpState.soloSnapshot.sceneAnchor || {}) };
         state.adventureBlueprint = mpState.soloSnapshot.adventureBlueprint || '';
         state.directorBeat = mpState.soloSnapshot.directorBeat || '';
+        state.campaignDirectives = mpState.soloSnapshot.campaignDirectives || '';
         state.activeEffects = mpState.soloSnapshot.activeEffects || [];
         state.combatTracker = mpState.soloSnapshot.combatTracker || { active: false, round: 0, enemies: [] };
         mpState.soloSnapshot = null;
@@ -5247,6 +5254,25 @@
       }
     }
 
+    function getCurrentCampaignDirectives() {
+      const val = (isOnlineMode() && typeof mpState.meta?.campaignDirectives === 'string')
+        ? mpState.meta.campaignDirectives
+        : (state.campaignDirectives || '');
+      return String(val || '').trim();
+    }
+
+    async function persistCampaignDirectives(text) {
+      const clean = String(text || '').trim().slice(0, 600);
+      state.campaignDirectives = clean;
+      if (isOnlineMode()) {
+        if (!mpState.meta) mpState.meta = {};
+        mpState.meta.campaignDirectives = clean;
+        await getRoomRef('meta/campaignDirectives').set(clean).catch(() => {});
+      } else {
+        saveState();
+      }
+    }
+
     function appendCanonicalFact(existingFacts, newFact) {
       const cleanNew = String(newFact || '').trim();
       if (!cleanNew || cleanNew.length < 4) return String(existingFacts || '').trim();
@@ -5319,7 +5345,11 @@
         canonicalFacts: document.getElementById('sceneAnchorFacts')?.value || ''
       };
       await persistSceneAnchor(next);
-      showToast('📍 Estado Canônico da Cena atualizado! O Mestre IA seguirá esta âncora.');
+      const dirEl = document.getElementById('sceneCampaignDirectives');
+      if (dirEl) {
+        await persistCampaignDirectives(dirEl.value || '');
+      }
+      showToast('📍 Estado Canônico e Diretrizes atualizados! O Mestre IA seguirá esta âncora.');
       openPartyExploreModal();
     }
 
@@ -5391,7 +5421,8 @@
 CENÁRIO: ${settingLabel}
 MATURIDADE/TOM: ${matLabel}
 PERSONAGEM(NS): ${partySummary}
-${seed.customHook ? `PREMISSA DO JOGADOR: ${seed.customHook}` : `LOCAL INICIAL: ${seed.location}\nCLIMA/MOMENTO: ${seed.weather}\nINCIDENTE (${seed.styleLabel}): ${seed.incident}\nCOMPLICAÇÃO: ${seed.complication}`}
+${seed.aiDirectives ? `RESTRIÇÕES / DIRETRIZES OBRIGATÓRIAS DO JOGADOR (OBEDEÇA 100% — NUNCA VIOLE): ${seed.aiDirectives}` : ''}
+${seed.customHook ? `PREMISSA FIXA DO JOGADOR: ${seed.customHook}` : `LOCAL INICIAL SORTEADO: ${seed.location}\nCLIMA/MOMENTO: ${seed.weather}\nESTILO & INCIDENTE (${seed.styleLabel}): ${seed.incident}\nCOMPLICAÇÃO: ${seed.complication}${seed.aiDirectives ? '\n(Se algum detalhe sorteado conflitar com as RESTRIÇÕES/DIRETRIZES acima, adapte-o para obedecer 100% às restrições mantendo o estilo de abertura.)' : ''}`}
 
 Retorne APENAS texto estruturado nestes 4 blocos exatos (curto, concreto e sem enrolação):
 ÂNCORA GEOGRÁFICA INEGOCIÁVEL:
@@ -5788,7 +5819,7 @@ Regras:
       const prompt = `Você é o AGENTE CRONISTA, GUARDIÃO DE CONTINUIDADE e DIRETOR DE RITMO de AD&D 2ª Edição.
 Analise a memória anterior, o estado canônico atual e as rodadas recentes para consolidar a continuidade da campanha sem contradições.
 
-CENÁRIO ATIVO: ${state.activeSetting || 'AD&D 2E'}
+CENÁRIO ATIVO: ${state.activeSetting || 'AD&D 2E'}${getCurrentCampaignDirectives() ? `\nRESTRIÇÕES / DIRETRIZES PERMANENTES DO JOGADOR (NUNCA VIOLAR): ${getCurrentCampaignDirectives()}` : ''}
 ESTADO CANÔNICO ATUAL: ${JSON.stringify(curAnchor)}
 MEMÓRIA ANTERIOR:
 ${state.campaignMemory || 'Nenhuma'}
@@ -6404,6 +6435,7 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
         : '<div class="text-[11px] italic text-sepia-600">Nenhuma fonte de luz acesa no momento.</div>';
 
       const anchor = getCurrentSceneAnchor();
+      const campDirectives = getCurrentCampaignDirectives();
       const hasBp = Boolean(getCurrentAdventureBlueprint());
       const bodyHtml = `
         <div class="space-y-3 text-xs font-mono">
@@ -6420,6 +6452,10 @@ Retorne ESTRITAMENTE um JSON válido neste formato:
                 <input id="sceneAnchorPresent" type="text" value="${escapeHtml(anchor.present)}" placeholder="Presentes (ex.: Darian, Sargento Miller)" class="input-parchment w-full rounded px-2 py-1 text-[11px]" />
               </div>
               <textarea id="sceneAnchorFacts" rows="2" placeholder="Fatos imutáveis da cena (ex.: Mordent, não Baróvia; porta trancada por dentro; 2 perfurações sem sangue)..." class="input-parchment w-full rounded p-1.5 text-[11px] leading-snug">${escapeHtml(anchor.canonicalFacts)}</textarea>
+              <div>
+                <label class="block text-[9.5px] font-bold text-crimson-800 uppercase mb-0.5">🎯 Restrições / Diretrizes da Campanha (IA)</label>
+                <input id="sceneCampaignDirectives" type="text" value="${escapeHtml(campDirectives)}" placeholder="Ex: fora de Baróvia, sem vampiros, foco em mistério..." class="input-parchment w-full rounded px-2 py-1 text-[11px]" />
+              </div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-1.5">
               <button type="button" onclick="clearSceneAnchor()" class="text-[10px] text-sepia-600 hover:text-crimson-700">🧹 Limpar</button>
@@ -16343,7 +16379,7 @@ DIRETRIZES DE NARRAÇÃO, TOM E REGRAS:
    - Lankhmar: Nehwon, Espada & Feitiçaria urbana sombria e cínica (low-magic), becos enevoados, a Guilda dos Ladrões, taverna da Enguia Prateada, magia rara e perigosa.
    - Spelljammer: Espaço Selvagem (Wildspace), Pedra de Bral, esferas de cristal, navios espaciais movidos a lemes mágicos (Spelljamming Helms) e piratas espaciais (neogi, giff, ilithids, scro). Foque a ação na escala do personagem (portos, abordagens, exploração de naves/asteroides) usando combate naval apenas de forma narrativa.
 1B. CONTINUIDADE ESTRITA & ANTI-CLICHÊ (REGRA INEGOCIÁVEL):
-   - Respeite RIGOROSAMENTE a "ÂNCORA CANÔNICA DA CENA ATUAL", a "MEMÓRIA DA CAMPANHA", as "PISTAS ANOTADAS NO DOSSIÊ" e o "DOSSIÊ SECRETO / GRIMÓRIO".
+   - Respeite RIGOROSAMENTE as "RESTRIÇÕES E DIRETRIZES PERMANENTES DO JOGADOR", a "ÂNCORA CANÔNICA DA CENA ATUAL", a "MEMÓRIA DA CAMPANHA", as "PISTAS ANOTADAS NO DOSSIÊ" e o "DOSSIÊ SECRETO / GRIMÓRIO".
    - NUNCA misture regiões, domínios ou cidades famosas do cenário por associação automática (ex.: se a cena está em Mordent, JAMAIS cite "Baróvia" ou "noite baroviana"; em Cormyr, não puxe "Águas Profundas"; em Palanthas, não puxe "Solace"). Use APENAS o domínio/região onde os personagens realmente estão.
    - NUNCA altere nomes próprios de NPCs, locais, divindades, pistas já descobertas, horário, clima, estado de portas/objetos ou quem está presente/ausente na cena sem um evento narrativo explícito.
    - Trate todas as pistas salvas pelo jogador no Dossiê como fatos canônicos já conhecidos pelo personagem — jamais as contradiga.
@@ -16415,7 +16451,10 @@ ${isOnlineMode() ? `9. MESA MULTIPLAYER ONLINE (PLAY-BY-POST): Você está mestr
    - Em combate ([COMBATE: Rodada N | Inimigos: ...]), cada jogador escolherá sua própria ação na fila antes da próxima resposta. Nunca aja ou fale por nenhum jogador.
 
 ` : ''}${buildCharacterSummaryForDM()}
-${state.activeSetting ? `\nCENÁRIO ATIVO DA CAMPANHA: ${state.activeSetting}` : ''}
+${state.activeSetting ? `\nCENÁRIO ATIVO DA CAMPANHA: ${state.activeSetting}` : ''}${(() => {
+  const dir = getCurrentCampaignDirectives();
+  return dir ? `\n\nRESTRIÇÕES E DIRETRIZES PERMANENTES DO JOGADOR (PRIORIDADE ABSOLUTA — OBEDEÇA EM TODAS AS CENAS E NUNCA VIOLE):\n${dir}` : '';
+})()}
 ${state.currentChapter ? `\nCAPÍTULO / REGIÃO / MASMORRA ATUAL: ${state.currentChapter}` : ''}${(() => {
   const anc = getCurrentSceneAnchor();
   const parts = [];
@@ -19462,9 +19501,38 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       return pool[0];
     }
 
-    function buildRandomizedOpeningSeed(mode, styleChoice, customHook) {
+    function filterLocationsByDirectives(locations, directives) {
+      if (!Array.isArray(locations) || locations.length <= 1) return locations || [];
+      const normDir = normalizeText(directives || '');
+      if (!normDir) return locations;
+
+      const excludedTerms = new Set();
+      const negRe = /\b(?:nao\s+(?:seja|sejam|use|usar|ter|tenha|pode|em|na|no|passar\s+em)|fora\s+d[eoa]s?|sem|exceto|evite|evitar|proibido|nunca|menos)\s+([a-z0-9-]+(?:\s+[a-z0-9-]+){0,2})/gi;
+      let m;
+      while ((m = negRe.exec(normDir)) !== null) {
+        const phrase = m[1] || '';
+        for (const w of phrase.split(/\s+/)) {
+          if (w.length >= 4 && !PT_STOPWORDS.has(w) && !/^(?:seja|sejam|plano|regiao|dominio|lugar|local|cidade|mundo|cenario|aventura|criatura|criaturas|monstro|monstros|inimigo|inimigos)$/.test(w)) {
+            excludedTerms.add(w);
+          }
+        }
+      }
+      if (!excludedTerms.size) return locations;
+
+      const filtered = locations.filter(loc => {
+        const normLoc = normalizeText(loc);
+        for (const term of excludedTerms) {
+          if (normLoc.includes(term)) return false;
+        }
+        return true;
+      });
+      return filtered.length ? filtered : locations;
+    }
+
+    function buildRandomizedOpeningSeed(mode, styleChoice, customHook, aiDirectives = '') {
       const c = state.character;
-      const locations = OPENING_SETTINGS_LOCATIONS[mode] || OPENING_SETTINGS_LOCATIONS.greyhawk;
+      const rawLocations = OPENING_SETTINGS_LOCATIONS[mode] || OPENING_SETTINGS_LOCATIONS.greyhawk;
+      const locations = filterLocationsByDirectives(rawLocations, aiDirectives);
       const location = pickRandomExcluding(locations, lastOpeningSeed.location);
 
       const weatherPool = mode === 'planescape'
@@ -19515,7 +19583,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         styleLabel,
         handoutDirective,
         antiCliche,
-        customHook: String(customHook || '').trim()
+        customHook: String(customHook || '').trim(),
+        aiDirectives: String(aiDirectives || '').trim()
       };
     }
 
@@ -19567,10 +19636,14 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
              </div>
            </div>
            <div>
-             <label class="block text-[10px] font-bold text-sepia-800 uppercase mb-1">Gancho Personalizado (Opcional)</label>
+             <label class="block text-[10px] font-bold text-crimson-800 uppercase mb-1">🎯 Restrições / Diretrizes para a IA (Opcional — mantém o sorteio ativo)</label>
+             <input id="adventureAiDirectives" type="text" placeholder="Ex: fora de Baróvia, sem vampiros, foco em investigação ou intriga..." class="input-parchment w-full rounded px-2 py-1 text-xs" />
+           </div>
+           <div>
+             <label class="block text-[10px] font-bold text-sepia-800 uppercase mb-1">✍ Gancho Personalizado / Cena Fixa (Opcional — substitui o sorteio)</label>
              <input id="adventureCustomHook" type="text" placeholder="Ex: acordo preso numa cela sem armas..." class="input-parchment w-full rounded px-2 py-1 text-xs" />
            </div>
-           <p class="text-[10px] text-sepia-600 leading-snug">No modo <strong>Aleatório</strong>, o app sorteia local, clima, incidente e complicação; a <strong>Maturidade</strong> adapta o tom e a narrativa ao público escolhido.</p>
+           <p class="text-[10px] text-sepia-600 leading-snug"><strong>Restrições/Diretrizes</strong> guia o sorteio, o Arquiteto e toda a campanha mantendo o <strong>Estilo de Abertura</strong> ativo; <strong>Gancho Personalizado</strong> fixa a cena inicial.</p>
          </div>
 
          <div class="space-y-1.5 pt-1 font-mono max-h-[46vh] overflow-y-auto pr-1">
@@ -19613,6 +19686,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
     async function startAdventure(mode) {
       const styleChoice = document.getElementById('adventureOpeningStyle')?.value || 'random';
       const maturityChoice = document.getElementById('adventureMaturity')?.value || state.campaignMaturity || 'padrao';
+      const aiDirectives = (document.getElementById('adventureAiDirectives')?.value || '').trim();
       const customHook = (document.getElementById('adventureCustomHook')?.value || '').trim();
       if (CAMPAIGN_MATURITY_PROFILES[maturityChoice]) {
         state.campaignMaturity = maturityChoice;
@@ -19620,11 +19694,12 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       }
       closeModal();
 
-      // Zera estado de combate, efeitos, dossiê secreto e âncora de aventuras anteriores
+      // Zera estado de combate, efeitos, dossiê secreto e âncora de aventuras anteriores; salva novas diretrizes
       combatUiSubmenu = {};
       await persistAdventureBlueprint('');
       await persistDirectorBeat('');
       await persistSceneAnchor(createEmptySceneAnchor());
+      await persistCampaignDirectives(aiDirectives);
       if (isOnlineMode()) {
         mpState.combatTracker = createEmptyCombatTracker();
         mpState.activeEffects = [];
@@ -19657,11 +19732,12 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         if (state.currentChapter) {
           await persistSceneAnchor({ ...createEmptySceneAnchor(), location: state.currentChapter });
         }
+        const dirPart = aiDirectives ? `\nRESTRIÇÕES / DIRETRIZES DO JOGADOR (OBEDEÇA RIGOROSAMENTE): ${aiDirectives}.` : '';
         const customPart = customHook ? `\nGancho adicional pedido pelo jogador: ${customHook}.` : '';
-        const grimoirePrompt = `Inicie a sessão seguindo fielmente o módulo carregado no Grimório${state.currentChapter ? ` (começando em: ${state.currentChapter})` : ''}.${customPart}\nApresente a cena inicial de forma evocativa e sensorial; inclua [HANDOUT] apenas se o próprio módulo exigir um documento logo na abertura. Encerre perguntando o que ${c.name} faz.`;
-        const displayMsg = `📚 Iniciar aventura pelo módulo do Grimório${state.currentChapter ? ` (${state.currentChapter})` : ''}${customHook ? `\nGancho: ${customHook}` : ''}`;
+        const grimoirePrompt = `Inicie a sessão seguindo fielmente o módulo carregado no Grimório${state.currentChapter ? ` (começando em: ${state.currentChapter})` : ''}.${dirPart}${customPart}\nApresente a cena inicial de forma evocativa e sensorial; inclua [HANDOUT] apenas se o próprio módulo exigir um documento logo na abertura. Encerre perguntando o que ${c.name} faz.`;
+        const displayMsg = `📚 Iniciar aventura pelo módulo do Grimório${state.currentChapter ? ` (${state.currentChapter})` : ''}${aiDirectives ? `\n🎯 Diretrizes: ${aiDirectives}` : ''}${customHook ? `\nGancho: ${customHook}` : ''}`;
         if (isOnlineMode()) {
-          getRoomRef('meta').update({ activeSetting: state.activeSetting || '', campaignMaturity: state.campaignMaturity || 'padrao', updatedAt: Date.now() });
+          getRoomRef('meta').update({ activeSetting: state.activeSetting || '', campaignMaturity: state.campaignMaturity || 'padrao', campaignDirectives: aiDirectives, updatedAt: Date.now() });
           executeGeminiForRoom(grimoirePrompt, displayMsg, true);
         } else {
           sendToKeeper(grimoirePrompt, false, displayMsg);
@@ -19670,7 +19746,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       }
 
       const settingLabel = settingNames[mode] || 'Greyhawk (Oerth)';
-      const seed = buildRandomizedOpeningSeed(mode, styleChoice, customHook);
+      const seed = buildRandomizedOpeningSeed(mode, styleChoice, customHook, aiDirectives);
       const partyDesc = isOnlineMode()
         ? (getPartyPlayerEntries().map(([, p]) => `${p.character.name} (${p.character.race} ${getCharacterClassDisplay(p.character)})`).join(', ') || `${c.name} (${c.race} ${getCharacterClassDisplay(c)})`)
         : `${c.name} (${c.race} ${getCharacterClassDisplay(c)})`;
@@ -19702,8 +19778,12 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         `Inicie uma nova aventura solo de AD&D 2ª Edição no cenário de ${settingLabel} para ${c.name} (${c.race} ${getCharacterClassDisplay(c)}, gênero: ${getCharacterGenderLabel(c)} — ${getCharacterPronounGuidance(c)}, ${c.age || 24} anos, tendência ${c.alignment}).`
       ];
 
+      if (seed.aiDirectives) {
+        promptParts.push(`RESTRIÇÕES E DIRETRIZES OBRIGATÓRIAS DO JOGADOR (PRIORIDADE MÁXIMA — VALEM PARA TODA A CAMPANHA): ${seed.aiDirectives}`);
+      }
+
       if (seed.customHook) {
-        promptParts.push(`PREMISSA DEFINIDA PELO JOGADOR (PRIORIDADE MÁXIMA): ${seed.customHook}`);
+        promptParts.push(`PREMISSA / CENA INICIAL FIXA DO JOGADOR: ${seed.customHook}`);
         promptParts.push(`Use a atmosfera de ${settingLabel}, ${seed.weather}, e evite entregar cartas/handouts na abertura a menos que a premissa do jogador peça explicitamente um documento.`);
       } else {
         promptParts.push(
@@ -19714,7 +19794,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           seed.classHook ? `- Ligação com a classe (${c.charClass}): ${seed.classHook}` : '',
           `- Complicação em cena: ${seed.complication}`,
           seed.handoutDirective,
-          seed.antiCliche
+          seed.antiCliche,
+          seed.aiDirectives ? `ADAPTAÇÃO OBRIGATÓRIA: Se qualquer detalhe da semente sorteada acima conflitar com as RESTRIÇÕES/DIRETRIZES do jogador, ajuste esse detalhe para obedecer 100% às restrições mantendo o Estilo de Abertura (${seed.styleLabel}).` : ''
         );
       }
 
@@ -19724,9 +19805,10 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
       const matShort = getActiveCampaignMaturity() !== 'padrao'
         ? ` • ${CAMPAIGN_MATURITY_PROFILES[getActiveCampaignMaturity()].short}`
         : '';
+      const dirLine = seed.aiDirectives ? `\n🎯 Diretrizes: ${seed.aiDirectives}` : '';
       const displayMsg = seed.customHook
-        ? `🗺 Nova Aventura — ${settingLabel}${matShort}\nGancho personalizado: ${seed.customHook}`
-        : `🗺 Nova Aventura — ${settingLabel}${matShort}\nAbertura sorteada: ${seed.styleLabel}`;
+        ? `🗺 Nova Aventura — ${settingLabel}${matShort}\nGancho personalizado: ${seed.customHook}${dirLine}`
+        : `🗺 Nova Aventura — ${settingLabel}${matShort}\nAbertura sorteada: ${seed.styleLabel}${dirLine}`;
 
       if (isOnlineMode()) {
         const partyNames = getPartyPlayerEntries().map(([, p]) => p?.character?.name).filter(Boolean).join(', ') || c.name;
@@ -20430,6 +20512,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         sceneAnchor: state.sceneAnchor || createEmptySceneAnchor(),
         adventureBlueprint: state.adventureBlueprint || '',
         directorBeat: state.directorBeat || '',
+        campaignDirectives: state.campaignDirectives || '',
         activeEffects: state.activeEffects || [],
         combatTracker: state.combatTracker || { active: false, round: 0, enemies: [] },
         lastSoloChronicleCount: state.lastSoloChronicleCount || 0,
@@ -20498,7 +20581,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
               campaignMaturity: state.campaignMaturity || 'padrao',
               sceneAnchor: state.sceneAnchor || createEmptySceneAnchor(),
               adventureBlueprint: state.adventureBlueprint || '',
-              directorBeat: state.directorBeat || ''
+              directorBeat: state.directorBeat || '',
+              campaignDirectives: state.campaignDirectives || ''
             };
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           character: state.character,
@@ -20514,7 +20598,8 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           agentsConfig: state.agentsConfig,
           sceneAnchor: soloData.sceneAnchor || createEmptySceneAnchor(),
           adventureBlueprint: soloData.adventureBlueprint || '',
-          directorBeat: soloData.directorBeat || '', 
+          directorBeat: soloData.directorBeat || '',
+          campaignDirectives: soloData.campaignDirectives || '', 
           activeEffects: isOnlineMode() && mpState.soloSnapshot ? (mpState.soloSnapshot.activeEffects || []) : (state.activeEffects || []),
           combatTracker: isOnlineMode() && mpState.soloSnapshot ? (mpState.soloSnapshot.combatTracker || { active: false, round: 0, enemies: [] }) : (state.combatTracker || { active: false, round: 0, enemies: [] }),
           lastSoloChronicleCount: state.lastSoloChronicleCount || 0,
@@ -20558,6 +20643,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         }
         if (typeof parsed.adventureBlueprint === 'string') state.adventureBlueprint = parsed.adventureBlueprint;
         if (typeof parsed.directorBeat === 'string') state.directorBeat = parsed.directorBeat;
+        if (typeof parsed.campaignDirectives === 'string') state.campaignDirectives = parsed.campaignDirectives;
         if (Array.isArray(parsed.activeEffects)) state.activeEffects = parsed.activeEffects;
         if (parsed.combatTracker && typeof parsed.combatTracker === 'object') state.combatTracker = parsed.combatTracker;
         if (typeof parsed.lastSoloChronicleCount === 'number') state.lastSoloChronicleCount = parsed.lastSoloChronicleCount;
@@ -21903,6 +21989,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
           }
           if (typeof parsed.adventureBlueprint === 'string') state.adventureBlueprint = parsed.adventureBlueprint;
           if (typeof parsed.directorBeat === 'string') state.directorBeat = parsed.directorBeat;
+          if (typeof parsed.campaignDirectives === 'string') state.campaignDirectives = parsed.campaignDirectives;
           if (Array.isArray(parsed.activeEffects)) state.activeEffects = parsed.activeEffects;
           if (parsed.combatTracker && typeof parsed.combatTracker === 'object') state.combatTracker = parsed.combatTracker;
           if (typeof parsed.lastSoloChronicleCount === 'number') state.lastSoloChronicleCount = parsed.lastSoloChronicleCount;
@@ -21935,10 +22022,11 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         mpState.messagesHasMore = false;
         await getRoomRef('activeEffects').remove();
         await getRoomRef('combatTracker').remove();
-        await getRoomRef('meta').update({ round: 1, dmLock: null, lastChronicleRound: 0, sceneAnchor: createEmptySceneAnchor(), adventureBlueprint: '', directorBeat: '', updatedAt: Date.now() });
+        await getRoomRef('meta').update({ round: 1, dmLock: null, lastChronicleRound: 0, sceneAnchor: createEmptySceneAnchor(), adventureBlueprint: '', directorBeat: '', campaignDirectives: '', updatedAt: Date.now() });
         state.sceneAnchor = createEmptySceneAnchor();
         state.adventureBlueprint = '';
         state.directorBeat = '';
+        state.campaignDirectives = '';
         showToast('Crônica da sala online limpa.');
       } else {
         state.messages = [];
@@ -21948,6 +22036,7 @@ ${state.campaignMemory ? `\nMEMÓRIA DA CAMPANHA:\n${state.campaignMemory}` : ''
         state.sceneAnchor = createEmptySceneAnchor();
         state.adventureBlueprint = '';
         state.directorBeat = '';
+        state.campaignDirectives = '';
         saveState();
         renderActiveEffectsBar();
         renderChat();
